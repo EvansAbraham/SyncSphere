@@ -44,7 +44,7 @@
 - [x] Stage D4 — residual editor lifecycle review and Emulator feasibility assessment completed. Three source-level findings documented (initial render readiness race, listener-error loading state, overlapping snapshot render suppression). Evidence: [`docs/security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md`](../security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md). Emulator setup is absent (`firebase.json`, Rules, emulator config/tests, and `firebase-tools` not found in repository tree/package).
 - [x] Stage E1 — D4 lifecycle hardening implemented and CI-verified (#163): initial snapshot readiness waits for render completion, listener/parse/render failures produce a safe error state, accepted snapshot renders are serialized, suppression is held across the queue, and cleanup resets suppression. Three focused queue tests added; 10 test files / 43 tests passed; ESLint and production build passed.
 - [ ] Stage E2 — assess remaining retry/backoff, AI-generated content render interaction, and rollout readiness. Firebase Emulator setup remains a WP-04 prerequisite (not present in current repository setup)..
-- **Residual risk:** token endpoint lacks distributed rate limiting/robust abuse controls; proxy/origin behavior still needs deployment review. The provider is not a substitute for Firestore Rules. Stage D readiness gates are being integrated into existing consumers; not all remaining Firestore operations are covered or verified yet. No Rules/data migration, production environment changes, or deployment have been performed.
+- **Residual risk:** token endpoint lacks distributed rate limiting/robust abuse controls; proxy/origin behavior still needs deployment review. The provider is not a substitute for Firestore Rules. D3 inventory and D4 review are complete, and Stage E1 lifecycle hardening is CI-verified; authorization enforcement and Emulator integration remain pending WP-04. No Rules/data migration, production environment changes, or deployment have been performed.
 - **Dependency:** WP-02 design.
 
 ### WP-04 — Firestore rules implementation & validation
@@ -120,31 +120,13 @@
 
 WP-01 is complete. WP-02 authorization design is Owner-approved with remaining policy decisions tracked. WP-03 Stage B/C and D1/D2 are implemented and CI-verified; D3 inventory and D4 source review are documented. Next is bounded Stage E lifecycle hardening based on D4 findings, followed by WP-04 policy decision closure and Emulator setup. Gemini key protection remains tracked in WP-05.
 
-### WP-03-D2 — Editor Auth-Loss & In-Flight Write Safety
-- [x] Save-session guard added in `lib/document-save-session.js`.
-- [x] RichTextEditor integration captures session/editor/document context and guards save entry, pre-write, and post-write bookkeeping.
-- [x] Four targeted deferred-promise regression tests added for stale entry, invalidation during preparation, invalidation during in-flight write, and current-session success.
-- [x] CI run #148 passed on commit `24958287`; ESLint passed, all 9 test files / 40 tests passed, production build completed. Job logs inspected: https://github.com/EvansAbraham/SyncSphere/actions/runs/46163454084
-- **Residual limitation:** an already-started Firestore request cannot be cancelled or rolled back by this client guard; Rules remain the authorization boundary.
-- **No deployment, Rules, environment, or production data changes.**
-
-### WP-03-D3 — Firestore Consumer Inventory & Authorization Mapping (next; preliminary inventory underway)
-- [ ] Review each identified client consumer's full read/write/query/listener behavior, not just imports.
-- [ ] Map affected collections, document IDs, workspace/document relationship fields, owner/org filters, and mutation boundaries.
-- [ ] Classify each operation against the WP-02 authorization design and flag client-controlled ownership/tenant assumptions.
-- [ ] Validate inventory completeness against the current `agentic-development` repository tree/search before concluding.
-- [ ] Record findings and next bounded remediation(s) in the master register; no code/rules changes during inventory-only work.
-- **Preliminary files identified:** createworkspace page, dashboard WorkspaceList/WorkspaceListItem, workspace route, DocumentInfo, DocumentList, RichTextEditor, SideNav (8 files; inventory not yet complete).
-- **Next:** continue D3 file-by-file review and produce the authorization matrix before choosing the next implementation fix.
-
-- **Status:** Implementation completed; CI verification pending.
-- **Scope:** `RichTextEditor.jsx` autosave integration plus new `lib/document-save-session.js` helper and focused unit tests.
-- **Policy:** Save is guarded before preparation, after EditorJS preparation, and after the Firestore write. A stale context will not start a write if invalidated before the write boundary, and will not mark the captured revision persisted if invalidated while the write is in flight. No automatic retry is introduced across account/document/editor contexts.
-- **Implementation:** Captures editor/coordinator/document/user email in the save operation and validates session activity, auth status, editor identity, and coordinator identity before advancing save stages. Existing effect cleanup/disposal remains the lifecycle invalidation mechanism.
-- **Regression tests:** Four focused helper tests cover stale session at entry, invalidation during editor preparation, invalidation while Firestore persistence is pending (stale completion does not mark persisted), and current-session success.
-- **Important limitation:** Firestore writes already issued cannot be cancelled or rolled back by this guard. If auth/document context changes after the write begins, the request may still reach Firestore; the guard only prevents stale completion from updating revision bookkeeping. This is defense-in-depth, not an authorization substitute. Firestore Rules remain the security boundary.
-- **Verification gate:** CI must complete and logs/steps must be inspected before marking this work package verified. No Rules, environment, production data, or deployment changes.
-
+### WP-03 Stage D/E — detailed evidence reconciliation
+- **D2 completed:** `lib/document-save-session.js` guards save entry, pre-write, and post-write bookkeeping; four deterministic tests cover stale entry, invalidation during preparation, invalidation during write, and current-session success. CI #148 passed (9 test files / 40 tests). Residual limitation: an already-started Firestore request cannot be cancelled or rolled back.
+- **D3 completed:** Eight direct Firestore client consumer files reviewed; operations, collections, IDs, relationships, and trust assumptions mapped. Evidence: [Firestore client access matrix](../security/FIRESTORE_CLIENT_ACCESS_MATRIX.md).
+- **D4 completed:** Three lifecycle issues identified and documented; Firebase Emulator setup feasibility assessed. Evidence: [D4 review](../security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md).
+- **E1 completed:** Initial snapshot render gate, listener/parse/render error state, serialized snapshot render queue, suppression lifecycle, and cleanup fix implemented. Three tests added. CI #163 passed: ESLint 0 errors / 1 existing warning, 10 test files / 43 tests, production build succeeded. Evidence: https://github.com/EvansAbraham/SyncSphere/actions/runs/46164790864.
+- **E2 pending:** Review retry/backoff, AI-generated content rendering against snapshot queue, and rollout readiness. Firebase Emulator infrastructure is not present and is a WP-04 prerequisite.
+- No deployment, production Rules, environment, or data changes have been performed.
 
 ### WP-01 follow-up — identity bridge investigation and Gemini risk handoff (2026-11-28)
 
