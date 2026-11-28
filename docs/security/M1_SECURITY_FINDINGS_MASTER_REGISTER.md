@@ -82,25 +82,25 @@ Open · Investigating · In Progress · Blocked · Deferred · Fixed (unverified
 - **Affected component:** RichTextEditor/editor session lifecycle and Firestore listeners/writes
 - **Impact:** State changes or writes may race component lifecycle or authentication transitions.
 - **Priority:** P1/P2 pending assessment
-- **Status:** Open / under review
-- **Resolution plan:** Review the remaining lifecycle/snapshot race scenarios; add targeted tests and fix within a bounded work package.
-- **Evidence:** Autosave fix residual-risk review; CI #123.
+- **Status:** Partially addressed; bounded D4 residual review remains
+- **Resolution plan:** D1 snapshot coordinator and D2 save-session guard are implemented and verified. D4 will assess only uncovered lifecycle/readiness gaps and emulator feasibility; avoid duplicate remediation.
+- **Evidence:** CI #123 autosave queue; CI #138 D1 snapshot coordinator; CI #148 D2 save-session guard. D3 consumer mapping documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`.
 - **Stage D source review (2026-11-28):** confirmed the initial Firestore snapshot may render after editor readiness and replace early unsaved edits while autosave is gated on `isFetchedRef`; subsequent remote snapshots may also render over local pending edits without a dirty-state guard. Existing cleanup disposes the queue/listener, but an already-started Firestore write cannot be cancelled. These are source-level risks; no production loss observed or code changed during this review.
 - **WP-03-D2 implementation (2026-11-28):** introduced `lib/document-save-session.js` to guard save lifecycle stages (entry, after EditorJS preparation, and after Firestore persistence), integrated it into `RichTextEditor.jsx`, and added four deterministic tests covering stale-at-entry, invalidation during preparation, invalidation during in-flight write (prevents stale persisted-revision bookkeeping), and current-session success. **CI verified:** run #148 on commit `24958287` succeeded; ESLint passed, all 9 test files / 40 tests passed, and production build completed. Job logs inspected: https://github.com/EvansAbraham/SyncSphere/actions/runs/46163454084. Important residual: an already-issued Firestore write cannot be cancelled or rolled back; this guard prevents stale follow-up bookkeeping, not the write itself. Firestore Rules remain the authorization boundary.
-### WP-03-D3 — Firestore consumer inventory (preliminary, 2026-11-28)
+### WP-03-D3 — Firestore consumer inventory (completed source review, 2026-11-28)
 - Started an inventory from the current `agentic-development` Git tree. Preliminary client-side Firestore consumer set: 8 files — workspace creation (`createworkspace/page.jsx`), dashboard list (`WorkSpaceList.jsx`), workspace cascade delete (`WorkSpaceListItem.jsx`), workspace detail route (`workspace/[workspaceid]/page.jsx`), document metadata (`DocumentInfo.jsx`), document deletion (`DocumentList.jsx`), editor snapshot/autosave (`RichTextEditor.jsx`), and workspace document navigation/create (`SideNav.jsx`).
 - Preliminary operation types observed: batched workspace/document/output creation; workspace query; cascade query and batched delete; workspace/document metadata reads and updates; document-output listener/update; workspace-document listener and batch create.
-- **Not yet exhaustive:** source lines and field-level authorization assumptions are still being reviewed; this is not a completed inventory or Rules readiness assessment. Next is the per-file authorization/data-flow matrix and validation against the full repository tree/search. No code, Rules, configuration, production data, or deployment changes in D3 so far.
+- **Completion:** The eight-file source review and per-collection authorization/data-flow matrix were completed and recorded in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md` (commit `c824211e95917637f07a3d2958be3e307998656e`). This completes source inventory scope only; deployed Rules, production behavior, and future changes are not validated. No code, Rules, configuration, production data, or deployment changes in D3.
 
 
-### F-006 — Broader Firestore consumer inventory is incomplete
+### F-006 — Firestore consumer authorization enforcement remains unverified
 - **Source:** Security audit
 - **Affected component:** Application-wide Firestore client consumers
 - **Impact:** Unreviewed consumers may have authorization assumptions or unsafe data access patterns.
 - **Priority:** P1
-- **Status:** Open
-- **Resolution plan:** Complete a systematic inventory of Firestore reads/writes/listeners and classify them against trusted identity and planned Rules.
-- **Evidence:** M1 audit notes; earlier inventory was partial and must not be treated as complete.
+- **Status:** Source inventory complete; authorization enforcement remains open
+- **Resolution plan:** Source inventory completed for eight direct client consumer files and documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`. Use the matrix as the WP-04 Rules test/implementation checklist and repeat the inventory when code changes
+- **Evidence:** D3 source search and file-by-file review on `agentic-development`; matrix commit `c824211e95917637f07a3d2958be3e307998656e`. No Rules or production behavior has been validated
 
 ### F-007 — Gemini API key protection and server-side isolation is deferred
 - **Source:** Security modernization scope
