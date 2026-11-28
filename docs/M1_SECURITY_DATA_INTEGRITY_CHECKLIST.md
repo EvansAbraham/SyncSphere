@@ -40,8 +40,8 @@
 - [x] CI run #95 completed successfully (2026-11-28): lint, tests, and production build all passed. Evidence: [run #95](https://github.com/EvansAbraham/SyncSphere/actions/runs/46156856828). Logs were inspected.
 - [x] Stage D1 — editor initial-load/snapshot integrity coordinator implemented, integrated, merged, and CI-verified (#138).
 - [x] Stage D2 — auth-loss/in-flight save-session guard implemented and CI-verified (#148; 40 tests passed overall).
-- [ ] Stage D3 — systematic Firestore consumer inventory and authorization mapping (in progress; preliminary eight client consumer files identified; full per-file review and data-path mapping pending).
-- [ ] Stage D4 — remaining lifecycle/readiness gaps and Firebase Auth Emulator coverage review (scope to be determined from D3 findings). Autosave queue/coalescing remediation is implemented and CI-verified (#123). WP-07A bounded-batch workspace cascade deletion is implemented and CI-verified (#128); checklist/register reconciliation completed. Remaining Stage D focus: editor initialization/snapshot sequencing, auth-loss during in-flight writes, editor/listener lifecycle cleanup, and broader Firestore consumer coverage. Regression coverage and CI verification remain outstanding for these residual areas.
+- [x] Stage D3 — Firestore client consumer inventory and authorization/data-flow matrix completed for eight source consumers. Evidence: [`docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`](../security/FIRESTORE_CLIENT_ACCESS_MATRIX.md). Repository search and file-by-file mapping completed; no application code changed during D3.
+- [ ] Stage D4 — bounded residual lifecycle/readiness review and Firebase Auth Emulator coverage feasibility/plan. Scope must be limited to concrete gaps not already covered by D1/D2; no duplicate fixes.
 - [ ] Stage E — review lifecycle failure modes, retry/backoff policy, Firebase Auth Emulator coverage where feasible, and rollout readiness.
 - **Residual risk:** token endpoint lacks distributed rate limiting/robust abuse controls; proxy/origin behavior still needs deployment review. The provider is not a substitute for Firestore Rules. Stage D readiness gates are being integrated into existing consumers; not all remaining Firestore operations are covered or verified yet. No Rules/data migration, production environment changes, or deployment have been performed.
 - **Dependency:** WP-02 design.
@@ -117,7 +117,7 @@
 
 ## Current next action
 
-WP-01 is complete. WP-02 authorization design is Owner-approved with remaining policy decisions tracked. WP-03 Stage B token endpoint and Stage C client lifecycle are implemented and CI-verified; Stage D consumer readiness gating and data-integrity improvements are underway. CI must be verified before considering the current changes stable. Gemini key protection remains tracked in WP-05.
+WP-01 is complete. WP-02 authorization design is Owner-approved with remaining policy decisions tracked. WP-03 Stage B/C and D1/D2 are implemented and CI-verified. D3 source inventory is complete and documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`; next is bounded D4 residual lifecycle/emulator coverage review. Gemini key protection remains tracked in WP-05.
 
 ### WP-03-D2 — Editor Auth-Loss & In-Flight Write Safety
 - [x] Save-session guard added in `lib/document-save-session.js`.
