@@ -44,6 +44,20 @@ describe("createDocumentSnapshotRenderQueue", () => {
     queue.dispose();
   });
 
+  it("runs queued editor lifecycle tasks alongside snapshot renders", async () => {
+    const taskResult = { status: "rendered" };
+    const lifecycleTask = vi.fn().mockResolvedValue(taskResult);
+    const renderSnapshot = vi.fn().mockResolvedValue(undefined);
+    const queue = createDocumentSnapshotRenderQueue({ renderSnapshot });
+
+    const result = await queue.render(lifecycleTask);
+
+    expect(result).toEqual(taskResult);
+    expect(lifecycleTask).toHaveBeenCalledOnce();
+    expect(renderSnapshot).not.toHaveBeenCalled();
+    queue.dispose();
+  });
+
   it("continues processing after a render failure and reports the error", async () => {
     const error = new Error("render failed");
     const onError = vi.fn();
