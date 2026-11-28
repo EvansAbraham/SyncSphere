@@ -20,12 +20,15 @@ import { useUser } from '@clerk/nextjs';
 import GenerateAITemplate from './GenerateAITemplate';
 import { useFirebaseAuthBridge } from '@/app/providers/FirebaseAuthBridge';
 import { createAutosaveQueue } from '@/lib/document-autosave';
+import { Button } from '@/components/ui/button';
 import { createDocumentSnapshotCoordinator } from '@/lib/document-snapshot-coordinator';
 import { executeDocumentSaveSession } from '@/lib/document-save-session';
 import { createDocumentSnapshotRenderQueue } from '@/lib/document-snapshot-render-queue';
 
 function RichTextEditor({ params }) {
   const editorRef = useRef(null);
+  const autosaveQueueRef = useRef(null);
+  const [autosaveStatus, setAutosaveStatus] = useState('idle');
   const unsubscribeRef = useRef(null);
   const snapshotCoordinatorRef = useRef(null);
   const suppressEditorChangeRef = useRef(false);
@@ -42,6 +45,7 @@ function RichTextEditor({ params }) {
     let editorInstance = null;
     snapshotCoordinatorRef.current = createDocumentSnapshotCoordinator();
     setEditorReady(false);
+    setAutosaveStatus('idle');
     setDocumentOutput(null);
     setEditorError(null);
     setSnapshotRendering(false);
@@ -94,9 +98,19 @@ function RichTextEditor({ params }) {
           onPersisted: () => coordinator.markPersisted(revision),
         });
       } catch (error) {
-        if (isCurrentSession()) console.error('Unable to save document:', error);
+        if (isCurrentSession()) {
+          console.error('Unable to save document:', error);
+          throw error;
+        }
       }
-    }, () => active && bridgeStatus === 'authenticated' && Boolean(user));
+    }, () => active && bridgeStatus === 'authenticated' && Boolean(user), {
+      maxRetries: 3,
+      retryDelays: [1000, 3000, 7000],
+      onStatus: (status) => {
+        if (active) setAutosaveStatus(status);
+      },
+    });
+    autosaveQueueRef.current = autosaveQueue;
 
     const saveDocument = () => {
       if (suppressEditorChangeRef.current) return;
@@ -187,6 +201,7 @@ function RichTextEditor({ params }) {
     return () => {
       active = false;
       autosaveQueue.dispose();
+      autosaveQueueRef.current = null;
       snapshotRenderQueue.dispose();
       suppressEditorChangeRef.current = false;
       unsubscribeRef.current?.();
@@ -207,6 +222,15 @@ function RichTextEditor({ params }) {
   return (
     <div className='lg:-ml-20'>
       {message && <p className='mb-4 text-sm text-muted-foreground'>{message}</p>}
+      {editorReady && !editorError && autosaveStatus !== 'idle' && (
+        <div className='mb-3 flex items-center gap-2 text-sm' role='status' aria-live='polite'>
+          {autosaveStatus === 'saving' && <span className='text-muted-foreground'>Saving changes…</span>}
+          {autosaveStatus === 'retrying' && <span className='text-muted-foreground'>Save failed temporarily. Retrying…</span>}
+          {autosaveStatus === 'saved' && <span className='text-muted-foreground'>All changes saved.</span>}
+          {autosaveStatus === 'error' && <span className='text-destructive'>Unable to save changes. Your latest edits may not be saved.</span>}
+          {autosaveStatus === 'error' && <Button type='button' variant='outline' size='sm' onClick={() => autosaveQueueRef.current?.retry()}>Retry save</Button>}
+        </div>
+      )}
       <div id="editorjs" className={!editorReady || snapshotRendering || editorError ? 'hidden' : ''}></div>
       {bridgeStatus === 'authenticated' && editorReady && !snapshotRendering && !editorError && (
         <div className='fixed bottom-10 md:ml-80 left-0 z-10'>
