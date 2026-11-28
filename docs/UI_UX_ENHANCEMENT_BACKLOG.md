@@ -43,3 +43,37 @@ These meanings are only a starting proposal and are **not yet finalized**. The i
 ### Notes
 - No code changes are included in this backlog entry.
 - Revisit this item after the current security/recovery work, unless the project owner reprioritizes it.
+
+## UX-002 — Prevent accidental editing with the sidebar open; make Generative AI controls less intrusive
+
+**Status:** Proposed / Deferred  
+**Priority:** TBD  
+**Affected area:** Workspace sidebar, document/editor interaction layer, and Generative AI button placement/visibility.
+
+### Problem
+With the sidebar open, the visible document/text area can still be touched and unexpectedly enter or trigger writing/editing interactions. This is confusing on mobile, where overlapping or compressed areas and touch targets can make accidental edits easier.
+
+The Generative AI button is also perceived as intrusive in the editing experience, competing with the document and interrupting the user's focus.
+
+### Proposal
+Review the sidebar-open layout and interaction behavior so the sidebar can remain open without accidental document edits, and redesign the Generative AI affordance so it is available when needed without dominating the workspace.
+
+### UX / behavior considerations
+- When the sidebar is open, tapping visible document content should not unexpectedly start editing or insert/change content; interactions must be intentional and consistent.
+- Verify overlay, stacking, touch hitboxes, and responsive layout behavior rather than assuming this is only a styling issue.
+- Keep sidebar actions usable while preventing unintended interaction with the document behind/alongside it.
+- Revisit the Generative AI button's size, position, prominence, and context; consider a less disruptive or context-aware entry point rather than removing functionality outright.
+- Avoid obscuring document content, primary editing controls, or navigation—particularly on narrow mobile screens.
+- Preserve accessibility and discoverability: any relocated or reduced AI affordance should still be reachable, clearly labeled, and operable.
+- Evaluate both sidebar-open and sidebar-closed states on mobile and desktop; document the intended behavior before implementation.
+
+### Acceptance ideas (to refine later)
+- With the sidebar open, taps on document content outside the intended active interaction region do not trigger editing or change content unexpectedly.
+- The sidebar remains usable without accidental background interactions.
+- Generative AI no longer feels visually or functionally obstructive, while its capability remains discoverable and accessible.
+- No content or action is hidden behind overlapping controls at mobile-sized viewports.
+- The intended behavior is verified across relevant touch and pointer interactions.
+
+### Notes
+- No code changes are included in this backlog entry.
+- Revisit this item after current security/recovery work unless the project owner reprioritizes it.
