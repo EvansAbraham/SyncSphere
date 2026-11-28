@@ -77,6 +77,7 @@ function RichTextEditor({ params }) {
       const isCurrentSession = () => active
         && bridgeStatus === 'authenticated'
         && Boolean(user)
+        && !editorErrorRef.current
         && editorRef.current === currentEditor
         && snapshotCoordinatorRef.current === coordinator;
       try {
@@ -128,10 +129,9 @@ function RichTextEditor({ params }) {
               setEditorReady(true);
             }
           } catch (error) {
-            if (isInitialSnapshot) {
-              editorErrorRef.current = true;
-              setEditorError('Document contents could not be parsed. Editing is disabled; reload the document to retry.');
-            }
+            editorErrorRef.current = true;
+            setEditorReady(false);
+            setEditorError('Document contents could not be parsed. Editing is disabled; reload the document to retry.');
             console.error('Error parsing document output:', error);
           }
         } else if (isInitialSnapshot) {
