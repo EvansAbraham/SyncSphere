@@ -59,9 +59,9 @@ The Generative AI button is also perceived as intrusive in the editing experienc
 Review the sidebar-open layout and interaction behavior so the sidebar can remain open without accidental document edits, and redesign the Generative AI affordance so it is available when needed without dominating the workspace.
 
 ### UX / behavior considerations
-- When the sidebar is open, tapping visible document content should not unexpectedly start editing or insert/change content; interactions must be intentional and consistent.
+- When the sidebar is open, tapping document content outside the intended active interaction region should not unexpectedly start editing or insert/change content; interactions must be intentional and consistent.
 - Verify overlay, stacking, touch hitboxes, and responsive layout behavior rather than assuming this is only a styling issue.
-- Keep sidebar actions usable while preventing unintended interaction with the document behind/alongside it.
+- Keep sidebar actions usable while preventing unintended interactions with the document behind/alongside it.
 - Revisit the Generative AI button's size, position, prominence, and context; consider a less disruptive or context-aware entry point rather than removing functionality outright.
 - Avoid obscuring document content, primary editing controls, or navigation—particularly on narrow mobile screens.
 - Preserve accessibility and discoverability: any relocated or reduced AI affordance should still be reachable, clearly labeled, and operable.
@@ -73,6 +73,44 @@ Review the sidebar-open layout and interaction behavior so the sidebar can remai
 - Generative AI no longer feels visually or functionally obstructive, while its capability remains discoverable and accessible.
 - No content or action is hidden behind overlapping controls at mobile-sized viewports.
 - The intended behavior is verified across relevant touch and pointer interactions.
+
+### Notes
+- No code changes are included in this backlog entry.
+- Revisit this item after current security/recovery work unless the project owner reprioritizes it.
+
+## UX-003 — Implement functional dashboard List/Grid view switching
+
+**Status:** Proposed / Deferred  
+**Priority:** TBD  
+**Affected area:** Dashboard document listing, list/grid view controls, responsive document presentation.
+
+### Problem
+The dashboard displays List and Grid view icons that appear to be view-switching controls, but they currently do not implement the corresponding view behavior. This leaves visible controls that suggest functionality the dashboard does not provide.
+
+### Proposal
+Implement both view modes as real, functional dashboard presentation options:
+
+- **List view:** present documents in a compact, readable row-based layout that supports efficient scanning and metadata visibility.
+- **Grid view:** present documents as cards/tiles in a responsive grid with appropriate spacing and visual hierarchy.
+
+The intended default mode, state persistence (if any), and precise layout details are to be decided during implementation review.
+
+### UX / behavior considerations
+- Both controls must visibly and correctly switch the document collection presentation; they must not remain decorative or inert.
+- Keep existing document actions, navigation, sorting, filtering/search, selection, and other supported behavior intact across both modes.
+- Clearly indicate the active view mode, with accessible labels and appropriate touch targets.
+- Ensure the list layout remains legible and useful on mobile and desktop; grid columns and card sizing should adapt to viewport size.
+- Avoid layout jumps or losing the user's current document context when switching modes.
+- Decide whether view preference persists for the session, per-user, or not at all; do not add persistence without deciding its scope.
+- Confirm empty, loading, and populated states for both layouts.
+- Check keyboard, touch, and pointer accessibility where supported.
+
+### Acceptance ideas (to refine later)
+- Tapping/clicking List or Grid immediately changes the rendered layout and clearly reflects which mode is active.
+- Both modes show the same documents and preserve the same core actions.
+- Search/filter/sort behavior (where available) remains consistent in both modes.
+- Switching views does not reset the current results or unexpectedly navigate away.
+- Both modes are responsive and usable on mobile and desktop, including empty/loading states.
 
 ### Notes
 - No code changes are included in this backlog entry.
