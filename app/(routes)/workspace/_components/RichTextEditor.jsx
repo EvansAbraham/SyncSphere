@@ -30,7 +30,7 @@ function RichTextEditor({ params }) {
   const autosaveQueueRef = useRef(null);
   const [autosaveStatus, setAutosaveStatus] = useState('idle');
   const unsubscribeRef = useRef(null);
-  const snapshotCoordinatorRef = useRef(null);
+  const snapshotCoordinatorRef = useRef(null);\n  const snapshotRenderQueueRef = useRef(null);
   const suppressEditorChangeRef = useRef(false);
   const { user } = useUser();
   const { status: bridgeStatus } = useFirebaseAuthBridge();
@@ -71,7 +71,7 @@ function RichTextEditor({ params }) {
       },
     });
 
-    const autosaveQueue = createAutosaveQueue(async () => {
+    snapshotRenderQueueRef.current = snapshotRenderQueue;\n\n    const autosaveQueue = createAutosaveQueue(async () => {
       if (!active || editorErrorRef.current || bridgeStatus !== 'authenticated' || !user || !editorRef.current || !snapshotCoordinatorRef.current?.initialized) return;
       const currentEditor = editorRef.current;
       const coordinator = snapshotCoordinatorRef.current;
@@ -207,7 +207,7 @@ function RichTextEditor({ params }) {
       unsubscribeRef.current?.();
       unsubscribeRef.current = null;
       editorRef.current = null;
-      snapshotCoordinatorRef.current = null;
+      snapshotCoordinatorRef.current = null;\n      snapshotRenderQueueRef.current = null;
       if (editorInstance && typeof editorInstance.destroy === 'function') {
         editorInstance.destroy();
       }
@@ -234,25 +234,57 @@ function RichTextEditor({ params }) {
       <div id="editorjs" className={!editorReady || snapshotRendering || editorError ? 'hidden' : ''}></div>
       {bridgeStatus === 'authenticated' && editorReady && !snapshotRendering && !editorError && (
         <div className='fixed bottom-10 md:ml-80 left-0 z-10'>
-          <GenerateAITemplate setGenerateAIOutput={(output) => {
-            if (bridgeStatus !== 'authenticated' || !editorRef.current) return;
-            try {
+          <GenerateAITemplate
+            onGenerationStart={() => ({
+              editor: editorRef.current,
+              coordinator: snapshotCoordinatorRef.current,
+              documentId: params.documentid,
+              isCurrent: () => active
+                && bridgeStatus === 'authenticated'
+                && Boolean(user)
+                && !editorErrorRef.current
+                && editorRef.current === editorRef.current
+                && snapshotCoordinatorRef.current !== null
+                && params.documentid === params.documentid,
+            })}
+            setGenerateAIOutput={(output, generationSession) => {
+              const isCurrentSession = () => generationSession
+                && bridgeStatus === 'authenticated'
+                && Boolean(user)
+                && !editorErrorRef.current
+                && editorRef.current === generationSession.editor
+                && snapshotCoordinatorRef.current === generationSession.coordinator
+                && params.documentid === generationSession.documentId
+                && Boolean(generationSession.isCurrent?.());
+              if (!isCurrentSession() || !Array.isArray(output.blocks)) return;
               const normalizedBlocks = output.blocks.map((block) => {
                 if (block.type === 'table' && block.data?.content) {
-                  block.data.content = block.data.content.map((row) =>
-                    Array.isArray(row) ? row.map((cell) => (typeof cell === 'object' ? Object.values(cell).join(', ') : cell)) : [row]
-                  );
+                  return {
+                    ...block,
+                    data: {
+                      ...block.data,
+                      content: block.data.content.map((row) =>
+                        Array.isArray(row) ? row.map((cell) => (typeof cell === 'object' ? Object.values(cell).join(', ') : cell)) : [row]
+                      ),
+                    },
+                  };
                 }
                 return block;
               });
-              editorRef.current.save().then((existingContent) => {
-                if (!editorRef.current || bridgeStatus !== 'authenticated') return;
-                editorRef.current.render({ blocks: [...existingContent.blocks, ...normalizedBlocks] });
+              const queue = snapshotRenderQueueRef.current;
+              if (!queue) return;
+              queue.render(async () => {
+                if (!isCurrentSession()) return;
+                const existingContent = await generationSession.editor.save();
+                if (!isCurrentSession()) return;
+                await generationSession.editor.render({ blocks: [...existingContent.blocks, ...normalizedBlocks] });
+              }).then(() => {
+                if (!isCurrentSession()) return;
+                generationSession.coordinator.markLocalEdit();
+                autosaveQueueRef.current?.notify();
               }).catch((error) => console.error('Failed to append generated content:', error));
-            } catch (error) {
-              console.error('Error preparing AI output for editor:', error);
-            }
-          }} />
+            }}
+          />
         </div>
       )}
     </div>
