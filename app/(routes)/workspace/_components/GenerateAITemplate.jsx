@@ -19,7 +19,7 @@ function GenerateAITemplate({ setGenerateAIOutput, onGenerationStart }) {
     const GenerateFromAI = async () => {
         setLoading(true);
         const generationSession = onGenerationStart?.();
-    const PROMPT = 'Generate template for editor.js in JSON for ' + userInput;
+        const PROMPT = 'Generate template for editor.js in JSON for ' + userInput;
 
         try {
             const result = await chatSession.sendMessage(PROMPT);
