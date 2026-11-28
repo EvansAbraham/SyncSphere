@@ -41,8 +41,8 @@
 - [x] Stage D1 — editor initial-load/snapshot integrity coordinator implemented, integrated, merged, and CI-verified (#138).
 - [x] Stage D2 — auth-loss/in-flight save-session guard implemented and CI-verified (#148; 40 tests passed overall).
 - [x] Stage D3 — Firestore client consumer inventory and authorization/data-flow matrix completed for eight source consumers. Evidence: [`docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`](../security/FIRESTORE_CLIENT_ACCESS_MATRIX.md). Repository search and file-by-file mapping completed; no application code changed during D3.
-- [ ] Stage D4 — bounded residual lifecycle/readiness review and Firebase Auth Emulator coverage feasibility/plan. Scope must be limited to concrete gaps not already covered by D1/D2; no duplicate fixes.
-- [ ] Stage E — review lifecycle failure modes, retry/backoff policy, Firebase Auth Emulator coverage where feasible, and rollout readiness.
+- [x] Stage D4 — residual editor lifecycle review and Emulator feasibility assessment completed. Three source-level findings documented (initial render readiness race, listener-error loading state, overlapping snapshot render suppression). Evidence: [`docs/security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md`](../security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md). Emulator setup is absent (`firebase.json`, Rules, emulator config/tests, and `firebase-tools` not found in repository tree/package).
+- [ ] Stage E — bounded editor lifecycle hardening for D4 findings (initial snapshot render gate, listener failure state, serialized render suppression) plus focused tests; then assess retry/backoff and rollout readiness. Emulator setup is a separate prerequisite work package.
 - **Residual risk:** token endpoint lacks distributed rate limiting/robust abuse controls; proxy/origin behavior still needs deployment review. The provider is not a substitute for Firestore Rules. Stage D readiness gates are being integrated into existing consumers; not all remaining Firestore operations are covered or verified yet. No Rules/data migration, production environment changes, or deployment have been performed.
 - **Dependency:** WP-02 design.
 
@@ -117,7 +117,7 @@
 
 ## Current next action
 
-WP-01 is complete. WP-02 authorization design is Owner-approved with remaining policy decisions tracked. WP-03 Stage B/C and D1/D2 are implemented and CI-verified. D3 source inventory is complete and documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`; next is bounded D4 residual lifecycle/emulator coverage review. Gemini key protection remains tracked in WP-05.
+WP-01 is complete. WP-02 authorization design is Owner-approved with remaining policy decisions tracked. WP-03 Stage B/C and D1/D2 are implemented and CI-verified; D3 inventory and D4 source review are documented. Next is bounded Stage E lifecycle hardening based on D4 findings, followed by WP-04 policy decision closure and Emulator setup. Gemini key protection remains tracked in WP-05.
 
 ### WP-03-D2 — Editor Auth-Loss & In-Flight Write Safety
 - [x] Save-session guard added in `lib/document-save-session.js`.
