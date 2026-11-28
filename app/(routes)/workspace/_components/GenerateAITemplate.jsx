@@ -11,14 +11,14 @@ import {
 import { Input } from '@/components/ui/input';
 import { chatSession } from '@/config/GoogleAIModel';
 
-function GenerateAITemplate({ setGenerateAIOutput }) {
+function GenerateAITemplate({ setGenerateAIOutput, onGenerationStart }) {
     const [open, setOpen] = useState(false);
     const [userInput, setUserInput] = useState('');
     const [loading, setLoading] = useState(false);
 
     const GenerateFromAI = async () => {
         setLoading(true);
-        const PROMPT = 'Generate template for editor.js in JSON for ' + userInput;
+        const generationSession = onGenerationStart?.();\n    const PROMPT = 'Generate template for editor.js in JSON for ' + userInput;
 
         try {
             const result = await chatSession.sendMessage(PROMPT);
@@ -27,7 +27,7 @@ function GenerateAITemplate({ setGenerateAIOutput }) {
 
             // Ensure output has required structure
             if (output && output.blocks && Array.isArray(output.blocks)) {
-                setGenerateAIOutput(output);
+                setGenerateAIOutput(output, generationSession);
             } else {
                 throw new Error('Invalid format: Expected an object with "blocks" property');
             }
