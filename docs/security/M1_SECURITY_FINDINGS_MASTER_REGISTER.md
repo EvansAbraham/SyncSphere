@@ -82,9 +82,9 @@ Open · Investigating · In Progress · Blocked · Deferred · Fixed (unverified
 - **Affected component:** RichTextEditor/editor session lifecycle and Firestore listeners/writes
 - **Impact:** State changes or writes may race component lifecycle or authentication transitions.
 - **Priority:** P1/P2 pending assessment
-- **Status:** Partially addressed; Stage E bounded lifecycle hardening remains
-- **Resolution plan:** D1 snapshot coordinator and D2 save-session guard are implemented and verified. D4 will assess only uncovered lifecycle/readiness gaps and emulator feasibility; avoid duplicate remediation.
-- **Evidence:** CI #123 autosave queue; CI #138 D1 snapshot coordinator; CI #148 D2 save-session guard. D3 consumer mapping documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`.
+- **Status:** D1/D2 and D4 findings remediated in Stage E1; Stage E2 review remains
+- **Resolution plan:** D1/D2 safeguards and D4-identified render/readiness fixes are implemented and CI-verified. Stage E2 will review remaining retry/backoff, AI-generated render interaction, and rollout readiness.
+- **Evidence:** CI #123 autosave queue; CI #138 D1 snapshot coordinator; CI #148 D2 save-session guard; CI #163 Stage E1 render lifecycle fixes. D3 consumer mapping documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`.
 - **Stage D source review (2026-11-28):** confirmed the initial Firestore snapshot may render after editor readiness and replace early unsaved edits while autosave is gated on `isFetchedRef`; subsequent remote snapshots may also render over local pending edits without a dirty-state guard. Existing cleanup disposes the queue/listener, but an already-started Firestore write cannot be cancelled. These are source-level risks; no production loss observed or code changed during this review.
 - **WP-03-D2 implementation (2026-11-28):** introduced `lib/document-save-session.js` to guard save lifecycle stages (entry, after EditorJS preparation, and after Firestore persistence), integrated it into `RichTextEditor.jsx`, and added four deterministic tests covering stale-at-entry, invalidation during preparation, invalidation during in-flight write (prevents stale persisted-revision bookkeeping), and current-session success. **CI verified:** run #148 on commit `24958287` succeeded; ESLint passed, all 9 test files / 40 tests passed, and production build completed. Job logs inspected: https://github.com/EvansAbraham/SyncSphere/actions/runs/46163454084. Important residual: an already-issued Firestore write cannot be cancelled or rolled back; this guard prevents stale follow-up bookkeeping, not the write itself. Firestore Rules remain the authorization boundary.
 ### WP-03-D3 — Firestore consumer inventory (completed source review, 2026-11-28)
@@ -99,7 +99,15 @@ Open · Investigating · In Progress · Blocked · Deferred · Fixed (unverified
 - **D4-3:** Accepted snapshot renders are not serialized; overlapping render promises can race and shared suppression ref may clear early. Recommended fix: serialized renders or generation/count guard, with deferred tests.
 - **Emulator feasibility:** no `firebase.json`, Firestore Rules file, Emulator configuration/test suite, or `firebase-tools` dependency found in current branch tree/package. Rules integration tests cannot run in current setup. Add emulator infrastructure as separate bounded prerequisite, not connected to production.
 - **Evidence:** `docs/security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md`; source-only review of RichTextEditor and helper/test modules. No code, Rules, configuration, production data, or deployment changes during D4.
-- **Disposition:** Stage E should implement only the three lifecycle hardening items as one bounded work package with focused tests; WP-04 remains blocked by unresolved WP-02 decisions and Emulator setup.
+- **Disposition:** The three D4 lifecycle issues were addressed in Stage E1 and verified in CI #163. Stage E2 remains for retry/backoff, AI-generated render interaction, and rollout readiness; WP-04 remains blocked by unresolved WP-02 decisions and Emulator setup.
+
+### WP-03 Stage E1 — editor lifecycle hardening (implemented, CI-verified 2026-11-28)
+- Added `lib/document-snapshot-render-queue.js` to serialize accepted EditorJS snapshot renders and maintain change-suppression state while queued renders are active.
+- Integrated initial snapshot readiness gating: the editor remains hidden until the first accepted snapshot render completes.
+- Listener, parse, and render errors now set a user-visible safe error state and block editing; cleanup resets suppression.
+- Added three deterministic tests for serialization/suppression, recovery after render failure, and skipping queued renders after session invalidation.
+- **CI:** run #163, ID `46164790864`, passed on commit `2dcab25a`: ESLint 0 errors / 1 existing warning; 10 test files / 43 tests passed; production build succeeded. Logs inspected: https://github.com/EvansAbraham/SyncSphere/actions/runs/46164790864.
+- **Residual:** AI-generated content rendering still uses a separate direct EditorJS render path and should be evaluated in Stage E2; no Firebase Emulator/Rules integration tests are available yet.
 
 ### F-006 — Firestore consumer authorization enforcement remains unverified
 - **Source:** Security audit
