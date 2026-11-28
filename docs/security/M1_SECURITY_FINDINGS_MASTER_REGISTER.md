@@ -82,7 +82,7 @@ Open · Investigating · In Progress · Blocked · Deferred · Fixed (unverified
 - **Affected component:** RichTextEditor/editor session lifecycle and Firestore listeners/writes
 - **Impact:** State changes or writes may race component lifecycle or authentication transitions.
 - **Priority:** P1/P2 pending assessment
-- **Status:** Partially addressed; bounded D4 residual review remains
+- **Status:** Partially addressed; Stage E bounded lifecycle hardening remains
 - **Resolution plan:** D1 snapshot coordinator and D2 save-session guard are implemented and verified. D4 will assess only uncovered lifecycle/readiness gaps and emulator feasibility; avoid duplicate remediation.
 - **Evidence:** CI #123 autosave queue; CI #138 D1 snapshot coordinator; CI #148 D2 save-session guard. D3 consumer mapping documented in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md`.
 - **Stage D source review (2026-11-28):** confirmed the initial Firestore snapshot may render after editor readiness and replace early unsaved edits while autosave is gated on `isFetchedRef`; subsequent remote snapshots may also render over local pending edits without a dirty-state guard. Existing cleanup disposes the queue/listener, but an already-started Firestore write cannot be cancelled. These are source-level risks; no production loss observed or code changed during this review.
@@ -92,6 +92,14 @@ Open · Investigating · In Progress · Blocked · Deferred · Fixed (unverified
 - Preliminary operation types observed: batched workspace/document/output creation; workspace query; cascade query and batched delete; workspace/document metadata reads and updates; document-output listener/update; workspace-document listener and batch create.
 - **Completion:** The eight-file source review and per-collection authorization/data-flow matrix were completed and recorded in `docs/security/FIRESTORE_CLIENT_ACCESS_MATRIX.md` (commit `c824211e95917637f07a3d2958be3e307998656e`). This completes source inventory scope only; deployed Rules, production behavior, and future changes are not validated. No code, Rules, configuration, production data, or deployment changes in D3.
 
+
+### WP-03-D4 — Residual editor lifecycle & Emulator feasibility review (completed source review, 2026-11-28)
+- **D4-1:** Initial Firestore snapshot render is asynchronous, but `editorReady` is set immediately after starting render; the editor may become visible before the initial programmatic render completes. Recommended Stage E fix: await render before readiness and fail into a safe state.
+- **D4-2:** Firestore listener error handler only logs; before first snapshot, UI can remain in “Loading editor…” without actionable error. Recommended fix: explicit listener-failure state and editing/autosave disabled until healthy.
+- **D4-3:** Accepted snapshot renders are not serialized; overlapping render promises can race and shared suppression ref may clear early. Recommended fix: serialized renders or generation/count guard, with deferred tests.
+- **Emulator feasibility:** no `firebase.json`, Firestore Rules file, Emulator configuration/test suite, or `firebase-tools` dependency found in current branch tree/package. Rules integration tests cannot run in current setup. Add emulator infrastructure as separate bounded prerequisite, not connected to production.
+- **Evidence:** `docs/security/WP-03-D4_EDITOR_LIFECYCLE_REVIEW.md`; source-only review of RichTextEditor and helper/test modules. No code, Rules, configuration, production data, or deployment changes during D4.
+- **Disposition:** Stage E should implement only the three lifecycle hardening items as one bounded work package with focused tests; WP-04 remains blocked by unresolved WP-02 decisions and Emulator setup.
 
 ### F-006 — Firestore consumer authorization enforcement remains unverified
 - **Source:** Security audit
