@@ -22,6 +22,7 @@ import { useFirebaseAuthBridge } from '@/app/providers/FirebaseAuthBridge';
 import { createAutosaveQueue } from '@/lib/document-autosave';
 import { createDocumentSnapshotCoordinator } from '@/lib/document-snapshot-coordinator';
 import { executeDocumentSaveSession } from '@/lib/document-save-session';
+import { createDocumentSnapshotRenderQueue } from '@/lib/document-snapshot-render-queue';
 
 function RichTextEditor({ params }) {
   const editorRef = useRef(null);
@@ -32,6 +33,9 @@ function RichTextEditor({ params }) {
   const { status: bridgeStatus } = useFirebaseAuthBridge();
   const [documentOutput, setDocumentOutput] = useState(null);
   const [editorReady, setEditorReady] = useState(false);
+  const [editorError, setEditorError] = useState(null);
+  const [snapshotRendering, setSnapshotRendering] = useState(false);
+  const editorErrorRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -39,13 +43,32 @@ function RichTextEditor({ params }) {
     snapshotCoordinatorRef.current = createDocumentSnapshotCoordinator();
     setEditorReady(false);
     setDocumentOutput(null);
+    setEditorError(null);
+    setSnapshotRendering(false);
+    editorErrorRef.current = false;
 
     if (bridgeStatus !== 'authenticated' || !user || !params?.documentid) {
       return () => { active = false; };
     }
 
+    const snapshotRenderQueue = createDocumentSnapshotRenderQueue({
+      renderSnapshot: (parsed) => editorInstance?.render(parsed),
+      isActive: () => active && bridgeStatus === 'authenticated' && Boolean(user) && !editorErrorRef.current,
+      onRenderingChange: (rendering) => {
+        if (!active) return;
+        suppressEditorChangeRef.current = rendering;
+        setSnapshotRendering(rendering);
+      },
+      onError: (error) => {
+        if (!active) return;
+        editorErrorRef.current = true;
+        setEditorError('Unable to synchronize document contents. Editing is disabled; reload the document to retry.');
+        console.error('Unable to render document snapshot:', error);
+      },
+    });
+
     const autosaveQueue = createAutosaveQueue(async () => {
-      if (!active || bridgeStatus !== 'authenticated' || !user || !editorRef.current || !snapshotCoordinatorRef.current?.initialized) return;
+      if (!active || editorErrorRef.current || bridgeStatus !== 'authenticated' || !user || !editorRef.current || !snapshotCoordinatorRef.current?.initialized) return;
       const currentEditor = editorRef.current;
       const coordinator = snapshotCoordinatorRef.current;
       const documentId = params.documentid;
@@ -76,7 +99,7 @@ function RichTextEditor({ params }) {
 
     const saveDocument = () => {
       if (suppressEditorChangeRef.current) return;
-      if (!active || bridgeStatus !== 'authenticated' || !user || !editorRef.current || !snapshotCoordinatorRef.current?.initialized) return;
+      if (!active || editorErrorRef.current || bridgeStatus !== 'authenticated' || !user || !editorRef.current || !snapshotCoordinatorRef.current?.initialized) return;
       snapshotCoordinatorRef.current.markLocalEdit();
       autosaveQueue.notify();
     };
@@ -88,25 +111,38 @@ function RichTextEditor({ params }) {
         const isLocalWrite = data.editedBy === user.primaryEmailAddress?.emailAddress;
         const decision = snapshotCoordinatorRef.current?.receiveSnapshot({ isLocalWrite });
         if (!decision) return;
+        const isInitialSnapshot = !decision.wasInitialized;
         if (decision.shouldRender && data.output) {
           try {
             const parsed = typeof data.output === 'string' ? (data.output.trim() ? JSON.parse(data.output) : null) : data.output;
             if (parsed) {
-              suppressEditorChangeRef.current = true;
-              Promise.resolve(editorInstance?.render(parsed)).catch((error) => {
-                console.error('Unable to render document snapshot:', error);
-              }).finally(() => {
-                suppressEditorChangeRef.current = false;
-              });
+              const renderTask = snapshotRenderQueue.render(parsed);
+              if (isInitialSnapshot) {
+                renderTask.then(() => {
+                  if (active && !editorErrorRef.current) setEditorReady(true);
+                }).catch(() => {});
+              } else {
+                renderTask.catch(() => {});
+              }
+            } else if (isInitialSnapshot) {
+              setEditorReady(true);
             }
           } catch (error) {
-            suppressEditorChangeRef.current = false;
+            if (isInitialSnapshot) {
+              editorErrorRef.current = true;
+              setEditorError('Document contents could not be parsed. Editing is disabled; reload the document to retry.');
+            }
             console.error('Error parsing document output:', error);
           }
+        } else if (isInitialSnapshot) {
+          setEditorReady(true);
         }
-        if (!editorReady) setEditorReady(true);
       }, (error) => {
-        if (active) console.error('Document output subscription failed:', error);
+        if (!active) return;
+        editorErrorRef.current = true;
+        setEditorReady(false);
+        setEditorError('Unable to synchronize document contents. Editing is disabled; reload the document to retry.');
+        console.error('Document output subscription failed:', error);
       });
     };
 
@@ -151,6 +187,7 @@ function RichTextEditor({ params }) {
     return () => {
       active = false;
       autosaveQueue.dispose();
+      snapshotRenderQueue.dispose();
       unsubscribeRef.current?.();
       unsubscribeRef.current = null;
       editorRef.current = null;
@@ -164,13 +201,13 @@ function RichTextEditor({ params }) {
 
   const message = bridgeStatus === 'loading' ? 'Synchronizing authentication…'
     : bridgeStatus !== 'authenticated' ? 'Editor is unavailable until Firebase authentication is ready.'
-    : !editorReady ? 'Loading editor…' : null;
+    : editorError || (!editorReady ? 'Loading editor…' : null);
 
   return (
     <div className='lg:-ml-20'>
       {message && <p className='mb-4 text-sm text-muted-foreground'>{message}</p>}
-      <div id="editorjs" className={!editorReady ? 'hidden' : ''}></div>
-      {bridgeStatus === 'authenticated' && editorReady && (
+      <div id="editorjs" className={!editorReady || snapshotRendering || editorError ? 'hidden' : ''}></div>
+      {bridgeStatus === 'authenticated' && editorReady && !snapshotRendering && !editorError && (
         <div className='fixed bottom-10 md:ml-80 left-0 z-10'>
           <GenerateAITemplate setGenerateAIOutput={(output) => {
             if (bridgeStatus !== 'authenticated' || !editorRef.current) return;
