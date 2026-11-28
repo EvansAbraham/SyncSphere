@@ -14,9 +14,13 @@ function deferred() {
 describe("createDocumentSnapshotRenderQueue", () => {
   it("serializes renders and keeps suppression active until the queue drains", async () => {
     const firstRender = deferred();
+    const firstStarted = deferred();
     const secondStarted = deferred();
     const renderSnapshot = vi.fn()
-      .mockImplementationOnce(() => firstRender.promise)
+      .mockImplementationOnce(() => {
+        firstStarted.resolve();
+        return firstRender.promise;
+      })
       .mockImplementationOnce(() => {
         secondStarted.resolve();
         return Promise.resolve();
@@ -26,6 +30,7 @@ describe("createDocumentSnapshotRenderQueue", () => {
 
     const first = queue.render({ revision: 1 });
     const second = queue.render({ revision: 2 });
+    await firstStarted.promise;
 
     expect(renderSnapshot).toHaveBeenCalledTimes(1);
     expect(onRenderingChange).toHaveBeenNthCalledWith(1, true);
