@@ -24,13 +24,15 @@ import { Button } from '@/components/ui/button';
 import { createDocumentSnapshotCoordinator } from '@/lib/document-snapshot-coordinator';
 import { executeDocumentSaveSession } from '@/lib/document-save-session';
 import { createDocumentSnapshotRenderQueue } from '@/lib/document-snapshot-render-queue';
+import { appendGeneratedBlocksToDocument } from '@/lib/document-ai-append';
 
 function RichTextEditor({ params }) {
   const editorRef = useRef(null);
   const autosaveQueueRef = useRef(null);
   const [autosaveStatus, setAutosaveStatus] = useState('idle');
   const unsubscribeRef = useRef(null);
-  const snapshotCoordinatorRef = useRef(null);\n  const snapshotRenderQueueRef = useRef(null);
+  const snapshotCoordinatorRef = useRef(null);
+  const snapshotRenderQueueRef = useRef(null);
   const suppressEditorChangeRef = useRef(false);
   const { user } = useUser();
   const { status: bridgeStatus } = useFirebaseAuthBridge();
@@ -71,7 +73,9 @@ function RichTextEditor({ params }) {
       },
     });
 
-    snapshotRenderQueueRef.current = snapshotRenderQueue;\n\n    const autosaveQueue = createAutosaveQueue(async () => {
+    snapshotRenderQueueRef.current = snapshotRenderQueue;
+
+    const autosaveQueue = createAutosaveQueue(async () => {
       if (!active || editorErrorRef.current || bridgeStatus !== 'authenticated' || !user || !editorRef.current || !snapshotCoordinatorRef.current?.initialized) return;
       const currentEditor = editorRef.current;
       const coordinator = snapshotCoordinatorRef.current;
@@ -207,7 +211,8 @@ function RichTextEditor({ params }) {
       unsubscribeRef.current?.();
       unsubscribeRef.current = null;
       editorRef.current = null;
-      snapshotCoordinatorRef.current = null;\n      snapshotRenderQueueRef.current = null;
+      snapshotCoordinatorRef.current = null;
+      snapshotRenderQueueRef.current = null;
       if (editorInstance && typeof editorInstance.destroy === 'function') {
         editorInstance.destroy();
       }
@@ -277,15 +282,13 @@ function RichTextEditor({ params }) {
               });
               const queue = snapshotRenderQueueRef.current;
               if (!queue) return;
-              queue.render(async () => {
-                if (!isCurrentSession()) return;
-                const existingContent = await generationSession.editor.save();
-                if (!isCurrentSession()) return;
-                await generationSession.editor.render({ blocks: [...existingContent.blocks, ...normalizedBlocks] });
-              }).then(() => {
-                if (!isCurrentSession()) return;
-                generationSession.coordinator.markLocalEdit();
-                autosaveQueueRef.current?.notify();
+              appendGeneratedBlocksToDocument({
+                editor: generationSession.editor,
+                blocks: normalizedBlocks,
+                renderQueue: queue,
+                coordinator: generationSession.coordinator,
+                autosaveQueue: autosaveQueueRef.current,
+                isCurrent: isCurrentSession,
               }).catch((error) => console.error('Failed to append generated content:', error));
             }}
           />
