@@ -188,6 +188,7 @@ function RichTextEditor({ params }) {
       active = false;
       autosaveQueue.dispose();
       snapshotRenderQueue.dispose();
+      suppressEditorChangeRef.current = false;
       unsubscribeRef.current?.();
       unsubscribeRef.current = null;
       editorRef.current = null;
