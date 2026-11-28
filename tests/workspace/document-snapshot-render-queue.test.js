@@ -57,9 +57,13 @@ describe("createDocumentSnapshotRenderQueue", () => {
 
   it("skips queued renders when the session becomes inactive", async () => {
     const firstRender = deferred();
+    const firstStarted = deferred();
     let active = true;
     const renderSnapshot = vi.fn()
-      .mockImplementationOnce(() => firstRender.promise)
+      .mockImplementationOnce(() => {
+        firstStarted.resolve();
+        return firstRender.promise;
+      })
       .mockResolvedValue(undefined);
     const queue = createDocumentSnapshotRenderQueue({
       renderSnapshot,
@@ -67,6 +71,7 @@ describe("createDocumentSnapshotRenderQueue", () => {
     });
 
     const first = queue.render({ revision: 1 });
+    await firstStarted.promise;
     const second = queue.render({ revision: 2 });
     active = false;
     firstRender.resolve();
