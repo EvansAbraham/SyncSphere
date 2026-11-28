@@ -121,7 +121,7 @@
 
 ## Current next action
 
-WP-01 is complete. WP-02 authorization design is Owner-approved, with remaining policy decisions tracked. WP-03 implementation and E2.3 readiness review are formally closed by owner disposition on 2026-11-28; rollout remains blocked pending rate limiting, deployed proxy/origin validation, emulator/integration coverage, WP-02 policy completion, WP-04 Rules enforcement, multi-client/network validation, and WP-05 Gemini credential protection. Next: resolve WP-02 policy decisions, then establish isolated Firestore Emulator/default-deny Rules tests for WP-04. WP-05 remains a separate work package.
+WP-01 is complete. WP-02 authorization design is Owner-approved, with remaining policy decisions tracked. WP-03 implementation and E2.3 readiness review are formally closed by owner disposition on 2026-11-28; rollout remains blocked (closure record: [WP-03 formal closure](../security/WP-03_FORMAL_CLOSURE.md)) pending rate limiting, deployed proxy/origin validation, emulator/integration coverage, WP-02 policy completion, WP-04 Rules enforcement, multi-client/network validation, and WP-05 Gemini credential protection. Next: resolve WP-02 policy decisions, then establish isolated Firestore Emulator/default-deny Rules tests for WP-04. WP-05 remains a separate work package.
 
 ### WP-03 Stage D/E — detailed evidence reconciliation
 - **D2 completed:** `lib/document-save-session.js` guards save entry, pre-write, and post-write bookkeeping; four deterministic tests cover stale entry, invalidation during preparation, invalidation during write, and current-session success. CI #148 passed (9 test files / 40 tests). Residual limitation: an already-started Firestore request cannot be cancelled or rolled back.
