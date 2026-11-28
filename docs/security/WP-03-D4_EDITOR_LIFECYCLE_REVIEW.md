@@ -43,8 +43,11 @@ Each accepted snapshot may start an asynchronous EditorJS `render()`; render pro
 - The emulator-based Rules tests in WP-02 design therefore cannot run as currently configured. Introducing emulator tooling should be a separate bounded setup task with explicit CI resource/runtime configuration and seeded test fixtures, not an ad hoc local assumption.
 - Before WP-04, add emulator setup, baseline Rules file (default-deny), Rules unit-test harness, and test fixtures. This must not connect to production or alter live Rules.
 
-## D4 disposition and next work
+## D4 disposition and Stage E1 remediation evidence
 - D1 snapshot integrity and D2 save-session guard remain verified; D4 does not invalidate their test evidence.
-- D4 source review is complete. The three residual findings above are carried into Stage E as a **single bounded editor lifecycle hardening task**: initial-render gating, listener-error state, render serialization/suppression, and focused regression tests.
+- Stage E1 implemented the three findings: initial editor visibility waits for initial render completion; listener/parse/render errors fail closed with an explicit synchronization message; accepted snapshot renders are serialized and change suppression is held until the render queue drains. Cleanup resets suppression.
+- Added `lib/document-snapshot-render-queue.js` and `tests/workspace/document-snapshot-render-queue.test.js` (3 deterministic tests).
+- **CI verification:** run #163, ID `46164790864`, passed on commit `2dcab25a`: ESLint 0 errors / 1 pre-existing warning, 10 test files / 43 tests passed, production build succeeded. Full job logs inspected: https://github.com/EvansAbraham/SyncSphere/actions/runs/46164790864.
+- **Residual scope for Stage E2:** retry/backoff policy, AI-generated content render interaction with the snapshot queue, and rollout readiness. Firebase Emulator setup remains absent and is a WP-04 prerequisite.
 - Separately, WP-04 is still blocked by unresolved WP-02 policy decisions and unverified deployed Rules state. Emulator infrastructure is absent and must be established before Rules validation.
 - No code or production changes were performed in D4.
