@@ -235,18 +235,22 @@ function RichTextEditor({ params }) {
       {bridgeStatus === 'authenticated' && editorReady && !snapshotRendering && !editorError && (
         <div className='fixed bottom-10 md:ml-80 left-0 z-10'>
           <GenerateAITemplate
-            onGenerationStart={() => ({
-              editor: editorRef.current,
-              coordinator: snapshotCoordinatorRef.current,
-              documentId: params.documentid,
-              isCurrent: () => active
-                && bridgeStatus === 'authenticated'
-                && Boolean(user)
-                && !editorErrorRef.current
-                && editorRef.current === editorRef.current
-                && snapshotCoordinatorRef.current !== null
-                && params.documentid === params.documentid,
-            })}
+            onGenerationStart={() => {
+              const capturedEditor = editorRef.current;
+              const capturedCoordinator = snapshotCoordinatorRef.current;
+              const capturedDocumentId = params.documentid;
+              return {
+                editor: capturedEditor,
+                coordinator: capturedCoordinator,
+                documentId: capturedDocumentId,
+                isCurrent: () => bridgeStatus === 'authenticated'
+                  && Boolean(user)
+                  && !editorErrorRef.current
+                  && editorRef.current === capturedEditor
+                  && snapshotCoordinatorRef.current === capturedCoordinator
+                  && params.documentid === capturedDocumentId,
+              };
+            }}
             setGenerateAIOutput={(output, generationSession) => {
               const isCurrentSession = () => generationSession
                 && bridgeStatus === 'authenticated'
