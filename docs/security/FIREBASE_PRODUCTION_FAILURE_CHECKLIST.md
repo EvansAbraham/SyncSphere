@@ -22,7 +22,7 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - [x] API route checks Origin/Host and Fetch Metadata, then reads server-side Clerk auth.
 - [x] API route derives Firebase UID from verified Clerk `userId` and mints a Firebase Admin custom token.
 - [x] Client calls Firebase `signInWithCustomToken(auth, token)` and checks returned UID equals Clerk UID.
-- [x] Catch handler logs error name/code/message and clears Firebase client auth before setting the generic UI error.
+- [x] Catch handler clears Firebase client auth before setting the generic UI error; diagnostics now omit raw error messages.
 - [x] Dashboard workspace queries are gated on bridge status `authenticated`.
 - [ ] No live Production request/response evidence yet; failing boundary remains unconfirmed.
 
@@ -35,11 +35,11 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - [x] Ensure bridge logs include controlled stage labels, HTTP status, sanitized error name, and allow-listed Firebase Auth error code only; never log raw exception messages, tokens, credentials, headers, cookies, session IDs, or user data.
 - [x] Ensure client-visible error remains generic and does not reveal implementation details.
 - [x] Add tests for HTTP rejection, malformed JSON, missing token, Firebase exchange failure, and safe log redaction.
-- [ ] Run CI and inspect completed logs.
+- [x] Run CI and inspect completed logs — CI #220 completed successfully: lint (0 errors, 1 pre-existing warning), 11 test files / 53 tests passed, production build succeeded.
 
 **Acceptance:** A future failure can be localized to a specific stage without secrets being exposed. No Production env, rules, or deployment changes.
 
-**WP-FB-01 implementation:** Added safe stage diagnostics and regression tests in commit `8f15659`. CI verification is pending; Production failure stage remains unknown until real request evidence is available.\n\n### WP-FB-02 — Verify Production origin-boundary behavior
+**WP-FB-01 implementation and verification:** Safe stage diagnostics and regression tests are committed (`5275678`, `8f15659`, checklist update `7203471`). CI #220 (`7203471`) passed: lint (0 errors, 1 pre-existing warning), 11 files / 53 tests, and Next.js production build. The actual Production failure stage remains unknown until live request evidence is available.\n\n### WP-FB-02 — Verify Production origin-boundary behavior
 
 - [ ] Compare the safe Production request outcome with the route's Origin/Host/Fetch Metadata checks.
 - [ ] Confirm supported Vercel production domain/alias request behavior.
