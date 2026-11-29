@@ -13,7 +13,9 @@ try {
   }
 
   const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-  if (claims.uid !== uid || claims.aud !== app.options.projectId) {
+  const expectedAudience = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
+  const expectedIssuer = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+  if (claims.uid !== uid || claims.aud !== expectedAudience || claims.iss !== expectedIssuer || claims.sub !== expectedIssuer) {
     throw new Error("Admin custom-token smoke check returned unexpected claims.");
   }
 
