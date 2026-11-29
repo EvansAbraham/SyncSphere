@@ -56,6 +56,17 @@ This indicates the bridge entered its error state; it does **not** identify whic
 
 **Acceptance:** Auth failures produce structured Vercel runtime log entries when telemetry reaches the endpoint; sensitive data is excluded and the auth flow remains unchanged. Code and deployment verified; live telemetry still needs an actual failure.
 
+### WP-FB-01C — Migrate Firebase client configuration variable names
+
+- [x] Source and CI configuration use `NEXT_FIREBASE_*` names rather than `NEXT_PUBLIC_FIREBASE_*`.
+- [x] Add an explicit Next.js config allowlist to expose only client-safe Firebase configuration values to browser code.
+- [x] Add regression tests for the allowlist and confirm Firebase Admin credential names are not exposed.
+- [ ] CI verification pending; Production Vercel variable migration is not authorized and is not performed here.
+
+**Status:** Code updates are committed on `agentic-development`. Production still has the prior variable set and must be migrated with explicit approval before CI's Production-variable validation/build can pass.
+
+**Acceptance:** Client config uses the renamed variables; only the safe Firebase client values are exposed; Admin credentials remain server-only; CI passes after the approved environment migration.
+
 ### WP-FB-02 — Verify Production origin-boundary behavior
 
 - [ ] Compare the safe Production request outcome with the route's Origin/Host/Fetch Metadata checks.
@@ -69,7 +80,7 @@ This indicates the bridge entered its error state; it does **not** identify whic
 
 ### WP-FB-03 — Validate Firebase client/Admin project alignment
 
-- [ ] Verify client project ID and Admin project ID match using non-secret evidence. Source guard exists: `getAdminCredentials()` compares `NEXT_PUBLIC_FIREBASE_PROJECT_ID` with `FIREBASE_ADMIN_PROJECT_ID`; actual Production values are not inspected.
+- [ ] Verify client project ID and Admin project ID match using non-secret evidence. Source guard exists: `getAdminCredentials()` compares `NEXT_FIREBASE_PROJECT_ID` with `FIREBASE_ADMIN_PROJECT_ID`; actual Production values are not inspected.
 - [ ] Confirm Firebase Auth is enabled for the intended project (runtime/project-console evidence required).
 - [ ] Review client API key restrictions and authorized domain configuration as relevant to observed error (Firebase Console evidence required).
 - [ ] Verify deployment's public Firebase client config is complete and internally consistent.
