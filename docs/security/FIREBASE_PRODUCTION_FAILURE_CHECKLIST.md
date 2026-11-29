@@ -59,7 +59,9 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - [ ] Review client API key restrictions and authorized domain configuration as relevant to observed error (Firebase Console evidence required).
 - [ ] Verify deployment's public Firebase client config is complete and internally consistent.
 
-**Source review note:** Client config reads public Firebase settings from environment variables and requires `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, and `appId`. Admin initialization is server-only and rejects mismatched client/Admin project IDs. This is source-level verification only; it does not prove the live Production values or Firebase Console settings.
+**Source review note:** Client config reads public Firebase settings from environment variables and requires `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, and `appId`. Admin initialization is server-only and rejects mismatched client/Admin project IDs. `tests/unit/firebase-config.test.js` asserts the pulled CI environment is passed into client initialization, and `tests/integration/firebase-admin-production.test.js` conditionally checks Admin/client project alignment and custom-token signing when credentials are present. This is source/CI coverage only; it does not prove the live Production values or Firebase Console settings. CI logs inspected for #223 show 11 test files / 53 tests passed; integration credential-based coverage status is not exposed in the summary, so no claims about real Firebase service exchange are made.
+
+**Status:** Source guard and CI configuration checks exist. Actual Firebase Console settings (Auth enabled, authorized domains, API key restrictions) and live Production project alignment remain unverified. Do not inspect or print secret values.
 
 **Acceptance:** Config is verified against the intended Firebase project; no secrets are printed or changed.
 
@@ -69,6 +71,8 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - [ ] Add integration coverage for token issuance and client custom-token exchange beyond mocked Firebase client SDK tests.
 - [ ] Exercise invalid token, wrong project, and UID mismatch failure cases.
 - [ ] Document any test limitations (emulator vs actual Production service).
+
+**Feasibility review:** `package.json` has only generic Vitest scripts and no Firebase Emulator Suite dependency or emulator script/config. Existing integration test `tests/integration/firebase-admin-production.test.js` conditionally signs a custom token with CI-pulled Admin credentials; this is not a client SDK custom-token exchange test. Plan emulator integration as an isolated, explicit script/test lane and avoid using Production credentials for client exchange tests.
 
 **Acceptance:** Evidence demonstrates the token exchange path and negative cases; tests don't claim to prove live Production unless they actually exercise it.
 
@@ -105,6 +109,8 @@ This indicates the bridge entered its error state; it does **not** identify whic
 |---|---|---|---|
 | 2026-11-29 | Initial trace | Production screenshot confirms Clerk dashboard loads while Firebase bridge displays generic synchronization error. Source review identifies the bridge provider, token route, Admin config, and Firebase client exchange; live failure stage not yet established. | Start WP-FB-01; no speculative config changes. |
 | 2026-11-29 | WP-FB-02 | Reviewed route and mocked tests. Origin must be HTTPS and match incoming Host; `sec-fetch-site` is allowed when absent or `same-origin`, and cross-site is rejected. Tests cover mismatches and rewritten URL behavior, but no live Production request headers/status were captured. | Keep origin policy unchanged; WP-FB-02 blocked pending request evidence. Proceed with WP-FB-03 source-level alignment review without reading/changing secrets. |
+| 2026-11-29 | WP-FB-03 | Source review confirms client config requires six public Firebase settings; Admin config is server-only and rejects client/Admin project ID mismatch. Unit test checks environment passed to Firebase Client; conditional Admin integration test can sign a custom token with CI credentials. Firebase Console and actual Production values remain unverified. | Record source checks only; no secret or Production configuration access. Proceed to WP-FB-04 emulator feasibility review. |
+| 2026-11-29 | WP-FB-04 feasibility | No Firebase Emulator Suite dependency or dedicated emulator script/config found. Existing Admin integration test is not client `signInWithCustomToken` exchange coverage. | Design an isolated emulator test lane before implementing; do not use Production credentials for client exchange tests. |
 
 ## Safety constraints
 
