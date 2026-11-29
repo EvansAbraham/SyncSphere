@@ -81,16 +81,22 @@ This indicates the bridge entered its error state; it does **not** identify whic
 
 ### WP-FB-03 — Validate Firebase client/Admin project alignment
 
-- [ ] Verify client project ID and Admin project ID match using non-secret evidence. Source guard exists: `getAdminCredentials()` compares `NEXT_FIREBASE_PROJECT_ID` with `FIREBASE_ADMIN_PROJECT_ID`; actual Production values are not inspected.
+- [x] Compare client project ID and Admin project ID using non-secret evidence. Production values were retrieved only for this comparison and were not displayed; they **do not match**.
 - [ ] Confirm Firebase Auth is enabled for the intended project (runtime/project-console evidence required).
 - [ ] Review client API key restrictions and authorized domain configuration as relevant to observed error (Firebase Console evidence required).
-- [ ] Verify deployment's public Firebase client config is complete and internally consistent.
+- [x] Verify all six required Firebase client config variables are present in the Production environment inventory. Their values were not displayed; internal consistency is blocked by the confirmed project-ID mismatch.
 
 **Source review note:** Client config reads public Firebase settings from environment variables and requires `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, and `appId`. Admin initialization is server-only and rejects mismatched client/Admin project IDs. `tests/unit/firebase-config.test.js` asserts the pulled CI environment is passed into client initialization, and `tests/integration/firebase-admin-production.test.js` conditionally checks Admin/client project alignment and custom-token signing when credentials are present. This is source/CI coverage only; it does not prove the live Production values or Firebase Console settings. CI logs inspected for #223 show 11 test files / 53 tests passed; integration credential-based coverage status is not exposed in the summary, so no claims about real Firebase service exchange are made.
 
 **Status:** Source guard and CI configuration checks exist. Actual Firebase Console settings (Auth enabled, authorized domains, API key restrictions) and live Production project alignment remain unverified. Do not inspect or print secret values.
 
 **Acceptance:** Config is verified against the intended Firebase project; no secrets are printed or changed.
+
+
+
+**WP-FB-03 Production environment evidence (2026-11-29):** Vercel Production inventory confirms all six required client configuration variables are set: `NEXT_FIREBASE_API_KEY`, `NEXT_FIREBASE_AUTH_DOMAIN`, `NEXT_FIREBASE_PROJECT_ID`, `NEXT_FIREBASE_STORAGE_BUCKET`, `NEXT_FIREBASE_MESSAGING_SENDER_ID`, and `NEXT_FIREBASE_APP_ID`. A narrowly scoped read of the two project-ID variables was performed only to compare them; the client and Admin project IDs **do not match**. Values were not exposed in logs or this report. This is a concrete configuration defect and a strong candidate for the observed client custom-token exchange failure. Firebase Console Authentication state, authorized domains, and API-key restrictions are still not verified. No Production environment variable was changed and no deployment was triggered.
+
+| 2026-11-29 | WP-FB-03 | Production env inventory: all six required client config variables are present. Safe client/Admin project-ID comparison returned **mismatch**. No secret values were displayed. Firebase Console settings remain unverified. | Confirmed client/Admin project mismatch; do not change Production without approval. Ask for approval to align the client project ID to the Admin project ID after the intended Firebase project is confirmed; continue Console verification. |
 
 ### WP-FB-04 — Test real custom-token exchange
 
