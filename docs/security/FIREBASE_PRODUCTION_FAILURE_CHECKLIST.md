@@ -46,14 +46,18 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - [ ] Review proxy/header assumptions against trustworthy request evidence.
 - [ ] Add realistic tests for observed headers, including missing and mismatched headers.
 
+**Status:** Blocked on live Production request/header evidence. Source and mocked tests were reviewed; no changes are justified without real request evidence. CI #221 passed on checklist commit `9ff59cd`.
+
 **Acceptance:** Origin policy is evidence-based, retains protections, and passes realistic tests. Do not weaken checks speculatively.
 
 ### WP-FB-03 — Validate Firebase client/Admin project alignment
 
-- [ ] Verify client project ID and Admin project ID match using non-secret evidence.
-- [ ] Confirm Firebase Auth is enabled for the intended project.
-- [ ] Review client API key restrictions and authorized domain configuration as relevant to observed error.
+- [ ] Verify client project ID and Admin project ID match using non-secret evidence. Source guard exists: `getAdminCredentials()` compares `NEXT_PUBLIC_FIREBASE_PROJECT_ID` with `FIREBASE_ADMIN_PROJECT_ID`; actual Production values are not inspected.
+- [ ] Confirm Firebase Auth is enabled for the intended project (runtime/project-console evidence required).
+- [ ] Review client API key restrictions and authorized domain configuration as relevant to observed error (Firebase Console evidence required).
 - [ ] Verify deployment's public Firebase client config is complete and internally consistent.
+
+**Source review note:** Client config reads public Firebase settings from environment variables and requires `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, and `appId`. Admin initialization is server-only and rejects mismatched client/Admin project IDs. This is source-level verification only; it does not prove the live Production values or Firebase Console settings.
 
 **Acceptance:** Config is verified against the intended Firebase project; no secrets are printed or changed.
 
@@ -98,6 +102,7 @@ This indicates the bridge entered its error state; it does **not** identify whic
 | Date | WP | Evidence / result | Decision |
 |---|---|---|---|
 | 2026-11-29 | Initial trace | Production screenshot confirms Clerk dashboard loads while Firebase bridge displays generic synchronization error. Source review identifies the bridge provider, token route, Admin config, and Firebase client exchange; live failure stage not yet established. | Start WP-FB-01; no speculative config changes. |
+| 2026-11-29 | WP-FB-02 | Reviewed route and mocked tests. Origin must be HTTPS and match incoming Host; `sec-fetch-site` is allowed when absent or `same-origin`, and cross-site is rejected. Tests cover mismatches and rewritten URL behavior, but no live Production request headers/status were captured. | Keep origin policy unchanged; WP-FB-02 blocked pending request evidence. Proceed with WP-FB-03 source-level alignment review without reading/changing secrets. |
 
 ## Safety constraints
 
