@@ -39,7 +39,9 @@ This indicates the bridge entered its error state; it does **not** identify whic
 
 **Acceptance:** A future failure can be localized to a specific stage without secrets being exposed. No Production env, rules, or deployment changes.
 
-**WP-FB-01 implementation and verification:** Safe stage diagnostics and regression tests are committed (`5275678`, `8f15659`, checklist update `7203471`). CI #220 (`7203471`) passed: lint (0 errors, 1 pre-existing warning), 11 files / 53 tests, and Next.js production build. The actual Production failure stage remains unknown until live request evidence is available.\n\n### WP-FB-02 — Verify Production origin-boundary behavior
+**WP-FB-01 implementation and verification:** Safe stage diagnostics and regression tests are committed (`5275678`, `8f15659`, checklist update `7203471`). CI #220 (`7203471`) passed: lint (0 errors, 1 pre-existing warning), 11 files / 53 tests, and Next.js production build. The actual Production failure stage remains unknown until live request evidence is available.
+
+### WP-FB-02 — Verify Production origin-boundary behavior
 
 - [ ] Compare the safe Production request outcome with the route's Origin/Host/Fetch Metadata checks.
 - [ ] Confirm supported Vercel production domain/alias request behavior.
