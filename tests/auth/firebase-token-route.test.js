@@ -62,6 +62,24 @@ describe("POST /api/auth/firebase-token", () => {
     expect(clerkAuth).not.toHaveBeenCalled();
   });
 
+  it("accepts the origin matching Host when Next request URL is rewritten by the proxy", async () => {
+    const { POST } = await loadRoute();
+    const request = new Request("https://internal-vercel-rewrite.local/api/auth/firebase-token", {
+      method: "POST",
+      headers: {
+        origin: "https://syncsphere.example",
+        host: "syncsphere.example",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    const response = await POST(request);
+    expect(response.status).toBe(200);
+    expect(createCustomToken).toHaveBeenCalledWith("clerk-user-123");
+  });
+
+
   it("rejects requests when the Host header does not match the request URL", async () => {
     const { POST } = await loadRoute();
     const request = sameOriginRequest();
