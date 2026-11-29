@@ -146,7 +146,9 @@ describe("FirebaseAuthBridgeProvider", () => {
     firebaseSignIn.mockRejectedValue(error);
     render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
     await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
-    const logged = JSON.stringify(errorSpy.mock.calls);
+    const reportCall = global.fetch.mock.calls.find(([url]) => url === "/api/diagnostics/firebase-auth");
+    expect(reportCall).toBeDefined();
+    const logged = reportCall[1].body;
     expect(logged).toContain('"stage":"firebase_token_exchange"');
     expect(logged).toContain("auth/invalid-custom-token");
     expect(logged).not.toContain("private token and credential details");
@@ -157,9 +159,9 @@ describe("FirebaseAuthBridgeProvider", () => {
     global.fetch.mockResolvedValue({ ok: true, json: async () => { throw new SyntaxError("private parser detail"); } });
     render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
     await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
-    const logged = JSON.stringify(errorSpy.mock.calls);
-    expect(logged).toContain('"stage":"token_response_parse"');
-    expect(logged).not.toContain("private parser detail");
+    const reportCall = global.fetch.mock.calls.find(([url]) => url === "/api/diagnostics/firebase-auth");
+    expect(reportCall[1].body).toContain('"stage":"token_response_parse"');
+    expect(reportCall[1].body).not.toContain("private parser detail");
   });
 
   it("classifies a tokenless response safely", async () => {
@@ -167,7 +169,8 @@ describe("FirebaseAuthBridgeProvider", () => {
     global.fetch.mockResolvedValue({ ok: true, json: async () => ({}) });
     render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
     await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
-    expect(JSON.stringify(errorSpy.mock.calls)).toContain('"stage":"token_missing"');
+    const reportCall = global.fetch.mock.calls.find(([url]) => url === "/api/diagnostics/firebase-auth");
+    expect(reportCall[1].body).toContain('"stage":"token_missing"');
   });
 
   it("classifies token endpoint rejection with status only", async () => {
@@ -175,10 +178,10 @@ describe("FirebaseAuthBridgeProvider", () => {
     global.fetch.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: "private server detail" }) });
     render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
     await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
-    const logged = JSON.stringify(errorSpy.mock.calls);
-    expect(logged).toContain('"stage":"token_http_rejection"');
-    expect(logged).toContain('"httpStatus":403');
-    expect(logged).not.toContain("private server detail");
+    const reportCall = global.fetch.mock.calls.find(([url]) => url === "/api/diagnostics/firebase-auth");
+    expect(reportCall[1].body).toContain('"stage":"token_http_rejection"');
+    expect(reportCall[1].body).toContain('"httpStatus":403');
+    expect(reportCall[1].body).not.toContain("private server detail");
   });
 
 });

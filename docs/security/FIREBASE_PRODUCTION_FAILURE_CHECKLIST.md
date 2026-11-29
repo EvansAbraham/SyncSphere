@@ -41,6 +41,19 @@ This indicates the bridge entered its error state; it does **not** identify whic
 
 **WP-FB-01 implementation and verification:** Safe stage diagnostics and regression tests are committed (`5275678`, `8f15659`, checklist update `7203471`). CI #220 (`7203471`) passed: lint (0 errors, 1 pre-existing warning), 11 files / 53 tests, and Next.js production build. The actual Production failure stage remains unknown until live request evidence is available.
 
+### WP-FB-01B — Server-side client failure telemetry
+
+- [x] Add authenticated, same-origin endpoint for client Firebase bridge failures.
+- [x] Validate payload against allow-listed stage, error name, Firebase error code, and HTTP status; reject extra fields and oversized requests.
+- [x] Log sanitized structured diagnostics without user IDs, tokens, cookies, headers, IPs, or raw exception messages.
+- [x] Client reporting is best-effort and does not change the auth error state if telemetry is unavailable.
+- [x] Add endpoint tests for origin/auth, payload validation, redaction, and malformed/oversized requests.
+- [ ] CI and deployment logs inspected.
+
+**Limitations:** Clerk authentication, strict same-origin checks, an allow-listed payload, and a request size cap protect the endpoint. It does not claim distributed rate limiting. Client telemetry is best-effort; failed reports are not guaranteed to appear in server logs.
+
+**Acceptance:** Auth failures produce structured Vercel runtime log entries when telemetry reaches the endpoint; sensitive data is excluded and the auth flow remains unchanged.
+
 ### WP-FB-02 — Verify Production origin-boundary behavior
 
 - [ ] Compare the safe Production request outcome with the route's Origin/Host/Fetch Metadata checks.
@@ -110,6 +123,7 @@ This indicates the bridge entered its error state; it does **not** identify whic
 | 2026-11-29 | Initial trace | Production screenshot confirms Clerk dashboard loads while Firebase bridge displays generic synchronization error. Source review identifies the bridge provider, token route, Admin config, and Firebase client exchange; live failure stage not yet established. | Start WP-FB-01; no speculative config changes. |
 | 2026-11-29 | WP-FB-02 | Reviewed route and mocked tests. Origin must be HTTPS and match incoming Host; `sec-fetch-site` is allowed when absent or `same-origin`, and cross-site is rejected. Tests cover mismatches and rewritten URL behavior, but no live Production request headers/status were captured. | Keep origin policy unchanged; WP-FB-02 blocked pending request evidence. Proceed with WP-FB-03 source-level alignment review without reading/changing secrets. |
 | 2026-11-29 | WP-FB-03 | Source review confirms client config requires six public Firebase settings; Admin config is server-only and rejects client/Admin project ID mismatch. Unit test checks environment passed to Firebase Client; conditional Admin integration test can sign a custom token with CI credentials. Firebase Console and actual Production values remain unverified. | Record source checks only; no secret or Production configuration access. Proceed to WP-FB-04 emulator feasibility review. |
+| 2026-11-29 | WP-FB-01B implementation | Client failures report sanitized metadata to authenticated same-origin endpoint; payload allow-listed; no raw identity or credentials. | Await CI and deployment verification. |
 | 2026-11-29 | WP-FB-04 feasibility | No Firebase Emulator Suite dependency or dedicated emulator script/config found. Existing Admin integration test is not client `signInWithCustomToken` exchange coverage. | Design an isolated emulator test lane before implementing; do not use Production credentials for client exchange tests. |
 
 ## Safety constraints

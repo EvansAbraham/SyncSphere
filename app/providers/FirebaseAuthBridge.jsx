@@ -27,13 +27,23 @@ function safeFirebaseErrorCode(error) {
     : null;
 }
 
-function logBridgeFailure(stage, error, extra = {}) {
-  console.error("[FirebaseAuthBridge] Synchronization failed.", {
+function reportBridgeFailure(stage, error, httpStatus = null) {
+  const diagnostic = {
     stage,
-    ...extra,
     errorName: safeErrorName(error),
     errorCode: safeFirebaseErrorCode(error),
-  });
+    httpStatus: Number.isInteger(httpStatus) && httpStatus >= 100 && httpStatus <= 599
+      ? httpStatus
+      : null,
+  };
+
+  fetch("/api/diagnostics/firebase-auth", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(diagnostic),
+  }).catch(() => undefined);
 }
 
 function enqueueSync(task) {
@@ -68,6 +78,7 @@ export function FirebaseAuthBridgeProvider({ children }) {
     enqueueSync(async () => {
       if (!isCurrent()) return;
       let stage = "identity_state";
+      let tokenHttpStatus = null;
       try {
         if (!userId) {
           await signOut(auth);
@@ -88,7 +99,7 @@ export function FirebaseAuthBridgeProvider({ children }) {
         });
         if (!response.ok) {
           stage = "token_http_rejection";
-          logBridgeFailure(stage, null, { httpStatus: response.status });
+          tokenHttpStatus = response.status;
           throw new Error("Token endpoint rejected request");
         }
 
@@ -96,7 +107,6 @@ export function FirebaseAuthBridgeProvider({ children }) {
         const payload = await response.json();
         stage = "token_missing";
         if (!payload?.token || typeof payload.token !== "string") {
-          logBridgeFailure(stage, null);
           throw new Error("Token endpoint returned an invalid payload");
         }
         if (!isCurrent()) return;
@@ -105,7 +115,6 @@ export function FirebaseAuthBridgeProvider({ children }) {
         const credential = await signInWithCustomToken(auth, payload.token);
         stage = "uid_verification";
         if (credential.user.uid !== userId) {
-          logBridgeFailure(stage, null);
           await signOut(auth);
           throw new Error("Firebase UID did not match Clerk UID");
         }
@@ -117,7 +126,7 @@ export function FirebaseAuthBridgeProvider({ children }) {
         }
       } catch (error) {
         if (isCurrent() && error?.name !== "AbortError") {
-          logBridgeFailure(stage, error);
+          reportBridgeFailure(stage, error, tokenHttpStatus);
           await signOut(auth).catch(() => undefined);
           setState({
             status: "error",
