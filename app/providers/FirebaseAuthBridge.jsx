@@ -39,30 +39,20 @@ export function FirebaseAuthBridgeProvider({ children }) {
     generationRef.current = generation;
     let cancelled = false;
     const controller = new AbortController();
-
     const isCurrent = () => !cancelled && generationRef.current === generation;
 
-    setState({
-      status: "loading",
-      firebaseUid: null,
-      error: null,
-    });
+    setState({ status: "loading", firebaseUid: null, error: null });
 
     enqueueSync(async () => {
       if (!isCurrent()) return;
-
       try {
         if (!userId) {
           await signOut(auth);
-          if (isCurrent()) {
-            setState({ status: "signed-out", firebaseUid: null, error: null });
-          }
+          if (isCurrent()) setState({ status: "signed-out", firebaseUid: null, error: null });
           return;
         }
 
-        if (auth.currentUser?.uid !== userId) {
-          await signOut(auth);
-        }
+        if (auth.currentUser?.uid !== userId) await signOut(auth);
         if (!isCurrent()) return;
 
         const response = await fetch("/api/auth/firebase-token", {
@@ -73,19 +63,21 @@ export function FirebaseAuthBridgeProvider({ children }) {
           signal: controller.signal,
         });
         if (!response.ok) {
-          throw new Error("Firebase identity exchange failed.");
+          console.error("[FirebaseAuthBridge] Token endpoint rejected request.", { status: response.status });
+          throw new Error(`Token endpoint status ${response.status}`);
         }
 
         const payload = await response.json();
         if (!payload?.token) {
-          throw new Error("Firebase identity exchange returned no token.");
+          console.error("[FirebaseAuthBridge] Token endpoint response contained no token.");
+          throw new Error("Token endpoint returned no token");
         }
         if (!isCurrent()) return;
 
         const credential = await signInWithCustomToken(auth, payload.token);
         if (credential.user.uid !== userId) {
           await signOut(auth);
-          throw new Error("Firebase identity did not match the Clerk session.");
+          throw new Error("Firebase UID did not match Clerk UID");
         }
 
         if (isCurrent()) {
@@ -95,6 +87,11 @@ export function FirebaseAuthBridgeProvider({ children }) {
         }
       } catch (error) {
         if (isCurrent() && error?.name !== "AbortError") {
+          console.error("[FirebaseAuthBridge] Synchronization failed.", {
+            errorName: error?.name || "UnknownError",
+            errorCode: error?.code || null,
+            message: error?.message || "Unknown failure",
+          });
           await signOut(auth).catch(() => undefined);
           setState({
             status: "error",
