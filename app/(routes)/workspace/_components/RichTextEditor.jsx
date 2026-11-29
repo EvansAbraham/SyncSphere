@@ -26,6 +26,16 @@ import { executeDocumentSaveSession } from '@/lib/document-save-session';
 import { createDocumentSnapshotRenderQueue } from '@/lib/document-snapshot-render-queue';
 import { appendGeneratedBlocksToDocument } from '@/lib/document-ai-append';
 
+function safeTraceError(error) {
+  const name = typeof error?.name === 'string' && /^[A-Za-z0-9]{1,40}$/.test(error.name) ? error.name : 'UnknownError';
+  const code = typeof error?.code === 'string' && /^[a-z0-9/-]{1,80}$/.test(error.code) ? error.code : null;
+  return { errorName: name, errorCode: code };
+}
+
+function traceDocumentSync(event, details = {}) {
+  console.info('[DocumentSyncTrace]', { event, ...details });
+}
+
 function RichTextEditor({ params }) {
   const editorRef = useRef(null);
   const autosaveQueueRef = useRef(null);
@@ -53,12 +63,37 @@ function RichTextEditor({ params }) {
     setSnapshotRendering(false);
     editorErrorRef.current = false;
 
+    traceDocumentSync('editor_session_setup', {
+      bridgeStatus,
+      clerkUserPresent: Boolean(user),
+      documentIdPresent: Boolean(params?.documentid),
+    });
+
     if (bridgeStatus !== 'authenticated' || !user || !params?.documentid) {
-      return () => { active = false; };
+      traceDocumentSync('editor_session_blocked', {
+        reason: bridgeStatus !== 'authenticated' ? 'firebase_auth_not_ready' : !user ? 'clerk_user_missing' : 'document_id_missing',
+      });
+      return () => {
+        active = false;
+        traceDocumentSync('editor_session_cleanup_blocked');
+      };
     }
 
     const snapshotRenderQueue = createDocumentSnapshotRenderQueue({
-      renderSnapshot: (parsed) => editorInstance?.render(parsed),
+      renderSnapshot: async (parsed) => {
+        traceDocumentSync('editorjs_render_start', {
+          blockCount: Array.isArray(parsed?.blocks) ? parsed.blocks.length : null,
+        });
+        try {
+          await editorInstance?.render(parsed);
+          traceDocumentSync('editorjs_render_success', {
+            blockCount: Array.isArray(parsed?.blocks) ? parsed.blocks.length : null,
+          });
+        } catch (error) {
+          traceDocumentSync('editorjs_render_failure', safeTraceError(error));
+          throw error;
+        }
+      },
       isActive: () => active && bridgeStatus === 'authenticated' && Boolean(user) && !editorErrorRef.current,
       onRenderingChange: (rendering) => {
         if (!active) return;
@@ -69,7 +104,7 @@ function RichTextEditor({ params }) {
         if (!active) return;
         editorErrorRef.current = true;
         setEditorError('Unable to synchronize document contents. Editing is disabled; reload the document to retry.');
-        console.error('Unable to render document snapshot:', error);
+        traceDocumentSync('snapshot_render_queue_failure', safeTraceError(error));
       },
     });
 
@@ -124,51 +159,92 @@ function RichTextEditor({ params }) {
     };
 
     const listenForDocumentOutput = () => {
+      traceDocumentSync('firestore_listener_start', { collection: 'documentOutput', documentIdPresent: Boolean(params.documentid) });
       unsubscribeRef.current = onSnapshot(doc(db, 'documentOutput', params.documentid), (snapshot) => {
-        if (!active) return;
-        const data = snapshot.exists() ? snapshot.data() : {};
+        if (!active) {
+          traceDocumentSync('firestore_snapshot_ignored_inactive');
+          return;
+        }
+        const exists = snapshot.exists();
+        const data = exists ? snapshot.data() : {};
         const isLocalWrite = data.editedBy === user.primaryEmailAddress?.emailAddress;
+        traceDocumentSync('firestore_snapshot_received', {
+          exists,
+          fromCache: snapshot.metadata?.fromCache ?? null,
+          hasPendingWrites: snapshot.metadata?.hasPendingWrites ?? null,
+          outputPresent: Boolean(data.output),
+          outputType: typeof data.output,
+          outputLength: typeof data.output === 'string' ? data.output.length : null,
+        });
         const decision = snapshotCoordinatorRef.current?.receiveSnapshot({ isLocalWrite });
-        if (!decision) return;
+        if (!decision) {
+          traceDocumentSync('firestore_snapshot_no_coordinator');
+          return;
+        }
         const isInitialSnapshot = !decision.wasInitialized;
+        traceDocumentSync('snapshot_render_decision', {
+          initial: isInitialSnapshot,
+          shouldRender: decision.shouldRender,
+          hasLocalChanges: decision.hasLocalChanges,
+          isLocalWrite,
+        });
         if (decision.shouldRender && data.output) {
           try {
             const parsed = typeof data.output === 'string' ? (data.output.trim() ? JSON.parse(data.output) : null) : data.output;
+            traceDocumentSync('document_output_parse_success', {
+              parsedType: parsed === null ? 'null' : typeof parsed,
+              blockCount: Array.isArray(parsed?.blocks) ? parsed.blocks.length : null,
+            });
             if (parsed) {
               const renderTask = snapshotRenderQueue.render(parsed);
               if (isInitialSnapshot) {
                 renderTask.then(() => {
-                  if (active && !editorErrorRef.current) setEditorReady(true);
-                }).catch(() => {});
+                  if (active && !editorErrorRef.current) {
+                    setEditorReady(true);
+                    traceDocumentSync('editor_initial_snapshot_ready');
+                  }
+                }).catch((error) => {
+                  traceDocumentSync('editor_initial_snapshot_render_rejected', safeTraceError(error));
+                });
               } else {
-                renderTask.catch(() => {});
+                renderTask.catch((error) => {
+                  traceDocumentSync('editor_snapshot_render_rejected', safeTraceError(error));
+                });
               }
             } else if (isInitialSnapshot) {
               setEditorReady(true);
+              traceDocumentSync('editor_ready_empty_snapshot');
             }
           } catch (error) {
             editorErrorRef.current = true;
             setEditorReady(false);
             setEditorError('Document contents could not be parsed. Editing is disabled; reload the document to retry.');
-            console.error('Error parsing document output:', error);
+            traceDocumentSync('document_output_parse_failure', safeTraceError(error));
           }
         } else if (isInitialSnapshot) {
           setEditorReady(true);
+          traceDocumentSync('editor_ready_without_output', { snapshotExists: exists });
         }
       }, (error) => {
         if (!active) return;
         editorErrorRef.current = true;
         setEditorReady(false);
         setEditorError('Unable to synchronize document contents. Editing is disabled; reload the document to retry.');
-        console.error('Document output subscription failed:', error);
+        traceDocumentSync('firestore_listener_failure', safeTraceError(error));
       });
     };
 
-    editorInstance = new EditorJS({
+    traceDocumentSync('editorjs_initialization_start');
+    try {
+      editorInstance = new EditorJS({
       holder: 'editorjs',
       onChange: saveDocument,
       onReady: () => {
-        if (!active) return;
+        if (!active) {
+          traceDocumentSync('editorjs_ready_after_inactive_session');
+          return;
+        }
+        traceDocumentSync('editorjs_ready');
         editorRef.current = editorInstance;
         listenForDocumentOutput();
       },
@@ -200,9 +276,16 @@ function RichTextEditor({ params }) {
         },
       },
     });
+    } catch (error) {
+      traceDocumentSync('editorjs_initialization_failure', safeTraceError(error));
+      editorErrorRef.current = true;
+      setEditorError('Unable to initialize the editor. Reload the document to retry.');
+      return () => { active = false; };
+    }
     editorRef.current = editorInstance;
 
     return () => {
+      traceDocumentSync('editor_session_cleanup', { editorInitialized: Boolean(editorInstance) });
       active = false;
       autosaveQueue.dispose();
       autosaveQueueRef.current = null;
