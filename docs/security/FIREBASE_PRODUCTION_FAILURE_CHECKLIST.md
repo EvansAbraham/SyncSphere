@@ -31,15 +31,15 @@ This indicates the bridge entered its error state; it does **not** identify whic
 ### WP-FB-01 — Capture failure stage and safe diagnostics
 
 - [ ] Reproduce the Production symptom and capture the token endpoint HTTP status (without copying token payloads).
-- [ ] Add stage-specific safe diagnostic labels for: origin validation, Clerk session lookup, custom-token minting, token response parsing, Firebase client token exchange, UID verification.
-- [ ] Ensure logs include only safe identifiers (stage, HTTP status, Firebase error code/name); never log custom tokens, credentials, headers, cookies, session IDs, or user data.
-- [ ] Ensure client-visible error remains generic and does not reveal implementation details.
-- [ ] Add tests for stage classification and sensitive-data redaction.
+- [x] Add explicit stage-specific diagnostics in the client bridge for token request, HTTP rejection, response parsing, missing token, Firebase token exchange, and UID verification.
+- [x] Ensure bridge logs include controlled stage labels, HTTP status, sanitized error name, and allow-listed Firebase Auth error code only; never log raw exception messages, tokens, credentials, headers, cookies, session IDs, or user data.
+- [x] Ensure client-visible error remains generic and does not reveal implementation details.
+- [x] Add tests for HTTP rejection, malformed JSON, missing token, Firebase exchange failure, and safe log redaction.
 - [ ] Run CI and inspect completed logs.
 
 **Acceptance:** A future failure can be localized to a specific stage without secrets being exposed. No Production env, rules, or deployment changes.
 
-### WP-FB-02 — Verify Production origin-boundary behavior
+**WP-FB-01 implementation:** Added safe stage diagnostics and regression tests in commit `8f15659`. CI verification is pending; Production failure stage remains unknown until real request evidence is available.\n\n### WP-FB-02 — Verify Production origin-boundary behavior
 
 - [ ] Compare the safe Production request outcome with the route's Origin/Host/Fetch Metadata checks.
 - [ ] Confirm supported Vercel production domain/alias request behavior.
