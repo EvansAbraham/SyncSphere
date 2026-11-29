@@ -23,7 +23,7 @@ function BridgeState() {
 }
 
 describe("FirebaseAuthBridgeProvider", () => {
-  afterEach(() => cleanup());
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -139,4 +139,46 @@ describe("FirebaseAuthBridgeProvider", () => {
     await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
     expect(firebaseSignOut).toHaveBeenCalled();
   });
+  it("logs Firebase exchange stage and sanitized error metadata without raw messages", async () => {
+    const error = new Error("private token and credential details");
+    error.code = "auth/invalid-custom-token";
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    firebaseSignIn.mockRejectedValue(error);
+    render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
+    await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
+    const logged = JSON.stringify(errorSpy.mock.calls);
+    expect(logged).toContain('"stage":"firebase_token_exchange"');
+    expect(logged).toContain("auth/invalid-custom-token");
+    expect(logged).not.toContain("private token and credential details");
+  });
+
+  it("classifies malformed token responses without logging parser messages", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    global.fetch.mockResolvedValue({ ok: true, json: async () => { throw new SyntaxError("private parser detail"); } });
+    render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
+    await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
+    const logged = JSON.stringify(errorSpy.mock.calls);
+    expect(logged).toContain('"stage":"token_response_parse"');
+    expect(logged).not.toContain("private parser detail");
+  });
+
+  it("classifies a tokenless response safely", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    global.fetch.mockResolvedValue({ ok: true, json: async () => ({}) });
+    render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
+    await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
+    expect(JSON.stringify(errorSpy.mock.calls)).toContain('"stage":"token_missing"');
+  });
+
+  it("classifies token endpoint rejection with status only", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    global.fetch.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: "private server detail" }) });
+    render(<FirebaseAuthBridgeProvider><BridgeState /></FirebaseAuthBridgeProvider>);
+    await waitFor(() => expect(screen.getByTestId("bridge-state")).toHaveTextContent("error:none"));
+    const logged = JSON.stringify(errorSpy.mock.calls);
+    expect(logged).toContain('"stage":"token_http_rejection"');
+    expect(logged).toContain('"httpStatus":403');
+    expect(logged).not.toContain("private server detail");
+  });
+
 });
