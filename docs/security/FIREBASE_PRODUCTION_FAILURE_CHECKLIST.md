@@ -1,0 +1,108 @@
+# Firebase Production Authentication Failure — Diagnostic Checklist
+
+- **Project:** SyncSphere
+- **Target branch:** `agentic-development`
+- **Status:** Investigation in progress
+- **Production changes:** Not authorized; none planned in this checklist
+- **Scope:** Diagnose the dashboard's `Unable to synchronize Firebase authentication.` message without exposing credentials, tokens, or personal data.
+
+## Confirmed symptom
+
+The signed-in Clerk dashboard renders in Production, but the Firebase auth bridge reports:
+
+`Unable to synchronize Firebase authentication.`
+
+This indicates the bridge entered its error state; it does **not** identify which upstream step failed.
+
+## Trace already reviewed
+
+- [x] Root layout mounts `FirebaseAuthBridgeProvider` inside `ClerkProvider`.
+- [x] Provider obtains Clerk `isLoaded` and `userId`, then queues synchronization.
+- [x] Signed-in path POSTs to `/api/auth/firebase-token` with same-origin credentials and no-cache request.
+- [x] API route checks Origin/Host and Fetch Metadata, then reads server-side Clerk auth.
+- [x] API route derives Firebase UID from verified Clerk `userId` and mints a Firebase Admin custom token.
+- [x] Client calls Firebase `signInWithCustomToken(auth, token)` and checks returned UID equals Clerk UID.
+- [x] Catch handler logs error name/code/message and clears Firebase client auth before setting the generic UI error.
+- [x] Dashboard workspace queries are gated on bridge status `authenticated`.
+- [ ] No live Production request/response evidence yet; failing boundary remains unconfirmed.
+
+## Work packages — address one at a time
+
+### WP-FB-01 — Capture failure stage and safe diagnostics
+
+- [ ] Reproduce the Production symptom and capture the token endpoint HTTP status (without copying token payloads).
+- [ ] Add stage-specific safe diagnostic labels for: origin validation, Clerk session lookup, custom-token minting, token response parsing, Firebase client token exchange, UID verification.
+- [ ] Ensure logs include only safe identifiers (stage, HTTP status, Firebase error code/name); never log custom tokens, credentials, headers, cookies, session IDs, or user data.
+- [ ] Ensure client-visible error remains generic and does not reveal implementation details.
+- [ ] Add tests for stage classification and sensitive-data redaction.
+- [ ] Run CI and inspect completed logs.
+
+**Acceptance:** A future failure can be localized to a specific stage without secrets being exposed. No Production env, rules, or deployment changes.
+
+### WP-FB-02 — Verify Production origin-boundary behavior
+
+- [ ] Compare the safe Production request outcome with the route's Origin/Host/Fetch Metadata checks.
+- [ ] Confirm supported Vercel production domain/alias request behavior.
+- [ ] Review proxy/header assumptions against trustworthy request evidence.
+- [ ] Add realistic tests for observed headers, including missing and mismatched headers.
+
+**Acceptance:** Origin policy is evidence-based, retains protections, and passes realistic tests. Do not weaken checks speculatively.
+
+### WP-FB-03 — Validate Firebase client/Admin project alignment
+
+- [ ] Verify client project ID and Admin project ID match using non-secret evidence.
+- [ ] Confirm Firebase Auth is enabled for the intended project.
+- [ ] Review client API key restrictions and authorized domain configuration as relevant to observed error.
+- [ ] Verify deployment's public Firebase client config is complete and internally consistent.
+
+**Acceptance:** Config is verified against the intended Firebase project; no secrets are printed or changed.
+
+### WP-FB-04 — Test real custom-token exchange
+
+- [ ] Select a safe, isolated testing method (prefer Firebase Auth Emulator where feasible).
+- [ ] Add integration coverage for token issuance and client custom-token exchange beyond mocked Firebase client SDK tests.
+- [ ] Exercise invalid token, wrong project, and UID mismatch failure cases.
+- [ ] Document any test limitations (emulator vs actual Production service).
+
+**Acceptance:** Evidence demonstrates the token exchange path and negative cases; tests don't claim to prove live Production unless they actually exercise it.
+
+### WP-FB-05 — Review lifecycle queue, cancellation, retry, and recovery
+
+- [ ] Review global sync queue and generation/cancellation logic for Strict Mode, rapid Clerk changes, aborted fetches, and stale completions.
+- [ ] Determine whether transient errors can recover automatically or require a reload.
+- [ ] Implement a bounded retry/backoff or explicit retry mechanism only if evidence and design justify it.
+- [ ] Add lifecycle regression tests.
+
+**Acceptance:** Auth transitions are deterministic, stale identities cannot persist, and recovery behavior is bounded and tested.
+
+### WP-FB-06 — Firestore integration and regression
+
+- [ ] Verify Firestore consumers wait for bridge readiness.
+- [ ] Exercise workspace read/create/delete and document workflows after authenticated bridge readiness in an appropriate test environment.
+- [ ] Confirm failure states block data operations safely.
+- [ ] Check for regressions in existing workspace/document routes.
+
+**Acceptance:** Relevant workflows pass with authenticated bridge and fail closed when bridge is unavailable.
+
+### WP-FB-07 — Final review and closure
+
+- [ ] Review diagnostic findings and fixes.
+- [ ] Review CI evidence and known limitations.
+- [ ] Update the master security findings register / warnings log with final disposition.
+- [ ] Obtain explicit owner approval before any Production rollout.
+
+**Acceptance:** Root cause is supported by evidence, fixes are reviewed and tested, and rollout remains separately approved.
+
+## Investigation notes
+
+| Date | WP | Evidence / result | Decision |
+|---|---|---|---|
+| 2026-11-29 | Initial trace | Production screenshot confirms Clerk dashboard loads while Firebase bridge displays generic synchronization error. Source review identifies the bridge provider, token route, Admin config, and Firebase client exchange; live failure stage not yet established. | Start WP-FB-01; no speculative config changes. |
+
+## Safety constraints
+
+- Keep all implementation changes on `agentic-development`.
+- Do not modify `main` or Production environment variables.
+- Do not deploy or change Firebase Security Rules as part of diagnostics.
+- Never log or commit Firebase service-account private keys, custom tokens, Clerk session tokens, cookies, or user data.
+- Do not mark a work package complete without evidence and completed CI review.
