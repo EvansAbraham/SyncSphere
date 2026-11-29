@@ -23,7 +23,7 @@ This acceptance closes the scoped implementation/review work package. It is **no
 - E2.2: AI append lifecycle guards, stale-generation rejection, queued appends, dirty-state/autosave signaling implemented.
 - E2.3: source-level bounded rollout readiness review completed.
 
-CI evidence is linked in the M1 checklist and associated review records. Most recent verified CI run at closure: #186, success (GitHub Actions). No production deployment was performed as part of WP-03 closure.
+CI evidence is linked in the M1 checklist and associated review records. The latest verified follow-up run #194 succeeded on 2026-11-29 (ESLint, tests, and production build); it adds regression checks for mismatched Host/request URL and `Sec-Fetch-Site: cross-site` requests. No production deployment was performed as part of WP-03 closure.
 
 ## Residual risks and prerequisites
 
