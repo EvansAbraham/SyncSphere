@@ -1,7 +1,12 @@
 import React from 'react'
+import dynamic from 'next/dynamic'
 import DocumentHeader from './DocumentHeader'
 import DocumentInfo from './DocumentInfo'
-import RichTextEditor from './RichTextEditor';
+
+const RichTextEditor = dynamic(() => import('./RichTextEditor'), {
+  ssr: false,
+  loading: () => <p className="mb-4 text-sm text-muted-foreground">Loading editor…</p>,
+})
 
 function DocumentEditorSection({ params, setIsVisible }) {
   return (
@@ -10,7 +15,7 @@ function DocumentEditorSection({ params, setIsVisible }) {
       <DocumentHeader setIsVisible={setIsVisible} />
         {/* Document Info */}
         <DocumentInfo params={params} />
-        {/* Editor */}
+        {/* Editor: browser-only Editor.js boundary */}
         <RichTextEditor params={params}/>
     </div>
   );
