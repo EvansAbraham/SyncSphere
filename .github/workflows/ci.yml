@@ -48,13 +48,13 @@ jobs:
       - name: Link Vercel project for CI
         run: |
           mkdir -p .vercel
-          printf '{"projectId":"%s","orgId":"%s"}\\n' "$VERCEL_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
+          printf '{"projectId":"%s","orgId":"%s"}\n' "$VERCEL_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
         env:
           VERCEL_PROJECT_ID: prj_SCAYwvVgs52MrRNWCbnWjC7A2JUh
           VERCEL_ORG_ID: team_LXWZxdQW4eoyzPERJ7O42iKN
 
       - name: Pull Production environment from Vercel (must precede all validation)
-        run: vercel env pull .env.production.local --yes --environment=production --token="$VERCEL_TOKEN"
+        run: vercel env pull .env.production.local --yes --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
