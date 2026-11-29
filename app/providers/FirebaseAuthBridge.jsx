@@ -14,6 +14,28 @@ const FirebaseAuthBridgeContext = createContext({
 let syncQueue = Promise.resolve();
 let syncGeneration = 0;
 
+const SAFE_ERROR_NAMES = new Set(["Error", "FirebaseError", "TypeError", "SyntaxError", "AbortError"]);
+
+function safeErrorName(error) {
+  return SAFE_ERROR_NAMES.has(error?.name) ? error.name : "UnknownError";
+}
+
+function safeFirebaseErrorCode(error) {
+  const code = error?.code;
+  return typeof code === "string" && /^auth\/[a-z0-9-]{1,80}$/.test(code)
+    ? code
+    : null;
+}
+
+function logBridgeFailure(stage, error, extra = {}) {
+  console.error("[FirebaseAuthBridge] Synchronization failed.", {
+    stage,
+    ...extra,
+    errorName: safeErrorName(error),
+    errorCode: safeFirebaseErrorCode(error),
+  });
+}
+
 function enqueueSync(task) {
   const next = syncQueue.then(task, task);
   syncQueue = next.catch(() => undefined);
@@ -45,6 +67,7 @@ export function FirebaseAuthBridgeProvider({ children }) {
 
     enqueueSync(async () => {
       if (!isCurrent()) return;
+      let stage = "identity_state";
       try {
         if (!userId) {
           await signOut(auth);
@@ -55,6 +78,7 @@ export function FirebaseAuthBridgeProvider({ children }) {
         if (auth.currentUser?.uid !== userId) await signOut(auth);
         if (!isCurrent()) return;
 
+        stage = "token_request";
         const response = await fetch("/api/auth/firebase-token", {
           method: "POST",
           credentials: "same-origin",
@@ -63,19 +87,25 @@ export function FirebaseAuthBridgeProvider({ children }) {
           signal: controller.signal,
         });
         if (!response.ok) {
-          console.error("[FirebaseAuthBridge] Token endpoint rejected request.", { status: response.status });
-          throw new Error(`Token endpoint status ${response.status}`);
+          stage = "token_http_rejection";
+          logBridgeFailure(stage, null, { httpStatus: response.status });
+          throw new Error("Token endpoint rejected request");
         }
 
+        stage = "token_response_parse";
         const payload = await response.json();
-        if (!payload?.token) {
-          console.error("[FirebaseAuthBridge] Token endpoint response contained no token.");
-          throw new Error("Token endpoint returned no token");
+        stage = "token_missing";
+        if (!payload?.token || typeof payload.token !== "string") {
+          logBridgeFailure(stage, null);
+          throw new Error("Token endpoint returned an invalid payload");
         }
         if (!isCurrent()) return;
 
+        stage = "firebase_token_exchange";
         const credential = await signInWithCustomToken(auth, payload.token);
+        stage = "uid_verification";
         if (credential.user.uid !== userId) {
+          logBridgeFailure(stage, null);
           await signOut(auth);
           throw new Error("Firebase UID did not match Clerk UID");
         }
@@ -87,11 +117,7 @@ export function FirebaseAuthBridgeProvider({ children }) {
         }
       } catch (error) {
         if (isCurrent() && error?.name !== "AbortError") {
-          console.error("[FirebaseAuthBridge] Synchronization failed.", {
-            errorName: error?.name || "UnknownError",
-            errorCode: error?.code || null,
-            message: error?.message || "Unknown failure",
-          });
+          logBridgeFailure(stage, error);
           await signOut(auth).catch(() => undefined);
           setState({
             status: "error",
