@@ -61,11 +61,12 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - [x] Source and CI configuration use `NEXT_FIREBASE_*` names rather than `NEXT_PUBLIC_FIREBASE_*`.
 - [x] Add an explicit Next.js config allowlist to expose only client-safe Firebase configuration values to browser code.
 - [x] Add regression tests for the allowlist and confirm Firebase Admin credential names are not exposed.
-- [ ] CI verification pending; Production Vercel variable migration is not authorized and is not performed here.
+- [x] Migrate required Firebase Production environment variable names by copying existing legacy values, preserving legacy variables.
+- [x] CI verification completed after the Production environment migration.
 
-**Status:** Code updates are committed on `agentic-development`. Production still has the prior variable set and must be migrated with explicit approval before CI's Production-variable validation/build can pass.
+**Status:** Completed on `agentic-development`. The three Production variables `NEXT_FIREBASE_API_KEY`, `NEXT_FIREBASE_PROJECT_ID`, and `NEXT_FIREBASE_APP_ID` were created from their existing `NEXT_PUBLIC_FIREBASE_*` counterparts. Production target presence was verified without exposing values. Preview and Development targets were not changed. CI #235 (run `46240088724`) passed; no deployment was triggered during this migration.
 
-**Acceptance:** Client config uses the renamed variables; only the safe Firebase client values are exposed; Admin credentials remain server-only; CI passes after the approved environment migration.
+**Acceptance:** Client config uses the renamed variables; only safe Firebase client values are exposed; Admin credentials remain server-only; CI passes after the approved environment migration.
 
 ### WP-FB-02 — Verify Production origin-boundary behavior
 
@@ -146,3 +147,5 @@ This indicates the bridge entered its error state; it does **not** identify whic
 - Do not deploy or change Firebase Security Rules as part of diagnostics.
 - Never log or commit Firebase service-account private keys, custom tokens, Clerk session tokens, cookies, or user data.
 - Do not mark a work package complete without evidence and completed CI review.
+
+- 2026-11-29 | WP-FB-01C documentation reconciliation | Updated this checklist to reflect the approved Production env-variable migration and CI #235 verification; no deployment occurred during the migration work. | Mark WP-FB-01C complete; proceed with WP-FB-03 configuration evidence review while WP-FB-02 remains blocked on live request/header evidence.
