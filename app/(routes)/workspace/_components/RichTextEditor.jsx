@@ -32,8 +32,22 @@ function safeTraceError(error) {
   return { errorName: name, errorCode: code };
 }
 
+let forwardedTraceCount = 0;
 function traceDocumentSync(event, details = {}) {
-  console.info('[DocumentSyncTrace]', { event, ...details });
+  const trace = { event, ...details };
+  console.info('[DocumentSyncTrace]', trace);
+  // Forward only diagnostic event metadata. The server independently whitelists fields.
+  if (forwardedTraceCount < 100) {
+    forwardedTraceCount += 1;
+    fetch('/api/diagnostics/document-sync', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, details }),
+    }).catch(() => undefined);
+  }
 }
 
 function RichTextEditor({ params }) {
