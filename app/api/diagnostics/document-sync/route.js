@@ -37,7 +37,7 @@ function sanitize(event, details) {
   for (const key of boolKeys) if (typeof details?.[key] === "boolean") safe[key] = details[key];
   const numberKeys = ["blockCount","outputLength"];
   for (const key of numberKeys) if (Number.isInteger(details?.[key]) && details[key] >= 0 && details[key] <= 1000000) safe[key] = details[key];
-  if (["bridgeStatus"].includes(event) && ["loading","authenticated","signed-out","error"].includes(details?.bridgeStatus)) safe.bridgeStatus = details.bridgeStatus;
+  if (["editor_session_setup"].includes(event) && ["loading","authenticated","signed-out","error"].includes(details?.bridgeStatus)) safe.bridgeStatus = details.bridgeStatus;
   if (typeof details?.reason === "string" && ["firebase_auth_not_ready","clerk_user_missing","document_id_missing"].includes(details.reason)) safe.reason = details.reason;
   if (typeof details?.errorName === "string" && SAFE_ERROR_NAMES.has(details.errorName)) safe.errorName = details.errorName;
   if (details?.errorCode === null) safe.errorCode = null;
