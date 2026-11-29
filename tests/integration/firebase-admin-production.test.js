@@ -7,7 +7,7 @@ const requiredEnv = [
   "FIREBASE_ADMIN_PROJECT_ID",
   "FIREBASE_ADMIN_CLIENT_EMAIL",
   "FIREBASE_ADMIN_PRIVATE_KEY",
-  "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+  "NEXT_FIREBASE_PROJECT_ID",
 ];
 
 const hasAdminCredentials = requiredEnv.every((key) => Boolean(process.env[key]?.trim()));
@@ -23,7 +23,7 @@ describe.skipIf(!hasAdminCredentials)("Firebase Admin Production-credential inte
   it("initializes with Production credentials and signs a valid custom token", async () => {
     adminApp = getFirebaseAdminApp();
     expect(adminApp.options.projectId).toBe(process.env.FIREBASE_ADMIN_PROJECT_ID);
-    expect(adminApp.options.projectId).toBe(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+    expect(adminApp.options.projectId).toBe(process.env.NEXT_FIREBASE_PROJECT_ID);
 
     const uid = `syncsphere-vitest-${process.env.GITHUB_RUN_ID ?? "local"}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}-${Date.now()}`;
     const token = await getAuth(adminApp).createCustomToken(uid);
