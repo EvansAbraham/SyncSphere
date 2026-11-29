@@ -60,18 +60,25 @@ jobs:
           VERCEL_PROJECT_ID: prj_SCAYwvVgs52MrRNWCbnWjC7A2JUh
           VERCEL_ORG_ID: team_LXWZxdQW4eoyzPERJ7O42iKN
 
-      - name: Pull production build environment from Vercel
+      - name: Pull production environment from Vercel
         if: github.event_name != 'pull_request'
         run: vercel env pull .env.production.local --yes --environment=production --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
-      - name: Build production application
+      - name: Smoke-test Firebase Admin with real Production credentials and build
         if: github.event_name != 'pull_request'
         run: |
           cleanup() { rm -f .env.production.local; }
           trap cleanup EXIT
+          set -a
+          source .env.production.local
+          set +a
+          node scripts/firebase-admin-live-smoke.mjs
           npm run build
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
 
       - name: Commit lockfile if changed
         if: github.event_name != 'pull_request'
@@ -82,7 +89,7 @@ jobs:
             exit 0
           fi
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add package-lock.json
           git commit -m "chore: synchronize dependency lockfile"
           git push origin agentic-development
