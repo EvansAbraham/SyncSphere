@@ -84,7 +84,7 @@ Prefer TDD (RED → GREEN → REFACTOR). Add/update tests and regression coverag
 
 ## 10. CI and Verification
 
-Target CI checks: Node 24, `npm ci`, lint, tests, build, and relevant security/regression checks. CI implementation is separate work. Confirm each check ran; distinguish Passed, Failed, Blocked, Not run. Never fabricate results, hide failures, or equate a build with full validation.
+Target CI checks: Node 24, `npm ci`, lint, tests, build, and relevant security/regression checks. **Mandatory CI ordering for SyncSphere: pull the Vercel Production environment before running ESLint, any test suite, smoke/integration tests, or build. All checks must execute with the pulled Production environment loaded; never substitute mock credential environment values or fabricated Firebase Admin credentials. Firebase Admin integration coverage must use the real Production variables and live Firebase Admin token signing. Do not run the validation job on pull requests where the Production secrets/environment cannot be safely pulled; skip the job rather than run tests with mocked credential values. Keep tests that mock external UI/request behaviors distinct from fake credential/environment setup. Remove the pulled environment file in an exit cleanup step and never log its contents. Confirm each check ran; distinguish Passed, Failed, Blocked, Not run. Never fabricate results, hide failures, or equate a build with full validation.
 
 ## 11. Git Discipline
 
